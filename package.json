@@ -1,0 +1,14 @@
+{
+    "name": "cdcm-monorepo",
+    "private": true,
+    "type": "module",
+    "description": "Community driven content management: websites built from JSON, markdown and images in a GitHub repo",
+    "license": "ISC",
+    "engines": { "node": ">=22.12" },
+    "workspaces": ["packages/*"],
+    "scripts": {
+        "build": "npm run build --workspaces",
+        "test": "npm test --workspaces",
+        "example": "npm run build && node examples/revconf-2017/run.js"
+    }
+}

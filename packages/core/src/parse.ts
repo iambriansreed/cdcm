@@ -1,0 +1,263 @@
+import { overrideFields, readField, readFields } from './fields.js';
+import { isRecord, parseHeader, parseJson, parseYaml } from './header.js';
+import { ContentType, DataFile, Field, Fields, Item, Problem, Site, Source } from './types.js';
+import { isEmpty, validateValue, validateValues } from './validate.js';
+
+const LAYOUT = /^_layouts\/[^/]+\.html$/;
+const DATA = /^_data\/([^/]+)\.json$/;
+const DETAILS = 'details.json';
+const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
+
+/** header settings that are about the page rather than its content */
+const RESERVED = ['layout', 'edit'];
+
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+const stem = (name: string) => name.replace(/\.[^.]+$/, '');
+
+/** files and folders starting with `.` or `_`, and readmes, are never items */
+const isIgnored = (path: string) =>
+    path.split('/').some((part) => /^[._]/.test(part) || /^readme\.md$/i.test(part));
+
+/** read and check everything. Broken content is reported, never thrown */
+export async function parseSite(source: Source): Promise<Site> {
+    const paths = [...source.paths].sort();
+    const problems: Problem[] = [];
+
+    const problem = (
+        path: string,
+        text: string,
+        field?: string,
+        level: Problem['level'] = 'error'
+    ) => void problems.push({ level, path, ...(field && { field }), message: text });
+
+    /** read a file and parse it, or report why that failed */
+    async function load<T>(path: string, parse: (text: string) => T): Promise<T | undefined> {
+        try {
+            return parse(await source.read(path));
+        } catch (error) {
+            problem(path, `can't be read: ${message(error)}`);
+        }
+    }
+
+    const types = await readTypes();
+    const items = (await Promise.all(types.map(readItems))).flat();
+    const data = await readData();
+
+    checkItems();
+    checkData();
+    problems.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
+
+    return { types, items, data, problems };
+
+    async function readTypes() {
+        const found = new Map<string, ContentType>();
+
+        for (const path of paths.filter((path) => LAYOUT.test(path))) {
+            const header = (await load(path, parseHeader))?.header;
+            // a layout without `content` is only a design, such as the outer page
+            if (header?.content === undefined) continue;
+
+            const name = header.content;
+            if (typeof name !== 'string' || !/^[^._/\\][^/\\]*$/.test(name)) {
+                problem(path, 'must be the name of a folder at the top of the repo', 'content');
+                continue;
+            }
+            const existing = found.get(name);
+            if (existing) {
+                problem(path, `\`${name}\` is already described by ${existing.layout}`, 'content');
+                continue;
+            }
+
+            const fields = readFields(header.edit ?? {}, (text, field) =>
+                problem(path, text, field)
+            );
+            found.set(name, { name, layout: path, fields });
+        }
+
+        // only now are all the names known
+        for (const type of found.values()) checkReferences(type.fields, type.layout, found);
+        return [...found.values()];
+    }
+
+    function checkReferences(fields: Fields, path: string, found: Map<string, ContentType>) {
+        for (const [name, field] of Object.entries(fields)) {
+            if (field.to && !found.has(field.to))
+                problem(path, `points to \`${field.to}\`, which no layout describes`, name);
+            if (field.fields) checkReferences(field.fields, path, found);
+        }
+    }
+
+    async function readItems(type: ContentType) {
+        const folders = new Map<string, string[]>();
+        const files: string[] = [];
+
+        for (const path of paths) {
+            if (!path.startsWith(`${type.name}/`) || isIgnored(path)) continue;
+            const [, first, ...rest] = path.split('/') as [string, string, ...string[]];
+            if (rest.length === 0) {
+                if (/\.(md|html|json)$/.test(first)) files.push(path);
+            } else {
+                folders.set(first, [...(folders.get(first) ?? []), rest.join('/')]);
+            }
+        }
+
+        return Promise.all([
+            ...files.map((path) => readFile(type, path)),
+            ...[...folders].map(([id, names]) => readFolder(type, id, names)),
+        ]);
+    }
+
+    /** an item in one file: `posts/hello.md` or `people/brian-reed.json` */
+    async function readFile(type: ContentType, path: string): Promise<Item> {
+        const values: Item['values'] = {};
+        let fields = type.fields;
+
+        if (path.endsWith('.json')) {
+            Object.assign(values, await loadDetails(path));
+        } else {
+            const file = await load(path, parseHeader);
+            if (file) {
+                Object.assign(values, file.header, { body: file.body });
+                fields = overrideFields(fields, file.header.edit, (text, field) =>
+                    problem(path, text, field)
+                );
+                for (const key of RESERVED) delete values[key];
+                // every page has a body, whether or not the layout mentions it
+                fields = {
+                    ...fields,
+                    body: fields.body ?? { type: path.endsWith('.md') ? 'wysiwyg' : 'code' },
+                };
+            }
+        }
+
+        const sources = Object.fromEntries(Object.keys(fields).map((key) => [key, path]));
+        return { type: type.name, id: stem(path.split('/').pop()!), path, values, fields, sources };
+    }
+
+    /** an item with several files: `people/brian-reed/` */
+    async function readFolder(type: ContentType, id: string, names: string[]): Promise<Item> {
+        const path = `${type.name}/${id}`;
+        const values: Item['values'] = {};
+        const sources: Item['sources'] = {};
+
+        if (names.includes(DETAILS)) {
+            Object.assign(values, await loadDetails(`${path}/${DETAILS}`));
+        } else if (Object.values(type.fields).some((field) => !field.file)) {
+            problem(path, `has no ${DETAILS}`);
+        }
+
+        for (const [key, field] of Object.entries(type.fields)) {
+            if (!field.file) {
+                sources[key] = `${path}/${DETAILS}`;
+                continue;
+            }
+
+            if (Object.hasOwn(values, key))
+                problem(
+                    `${path}/${DETAILS}`,
+                    `is ignored here, because it belongs in ${field.file}`,
+                    key,
+                    'warning'
+                );
+            delete values[key];
+
+            const name = findFile(names, field, path, key);
+            sources[key] = `${path}/${name ?? field.file}`;
+            if (!name) continue;
+            values[key] =
+                field.type === 'image'
+                    ? `${path}/${name}`
+                    : await load(`${path}/${name}`, (text) => text.replace(/^\uFEFF/, '').trim());
+        }
+
+        return { type: type.name, id, path, values, fields: type.fields, sources };
+    }
+
+    /** `file: profile` accepts any image type, `file: profile.png` only that name */
+    function findFile(names: string[], field: Field, path: string, key: string) {
+        const wanted = field.file!;
+        const anyImage = field.type === 'image' && !IMAGE.test(wanted);
+        const compare = (name: string) => (anyImage && IMAGE.test(name) ? stem(name) : name);
+
+        const exact = names.filter((name) => compare(name) === wanted);
+        if (exact.length > 1)
+            problem(path, `has more than one file: ${exact.join(', ')}`, key, 'warning');
+        if (exact[0]) return exact[0];
+
+        // works on a Mac, breaks on the web
+        const close = names.find((name) => compare(name).toLowerCase() === wanted.toLowerCase());
+        if (close) problem(`${path}/${close}`, `must be named \`${wanted}\`, in that exact case`, key);
+        return close;
+    }
+
+    async function loadDetails(path: string) {
+        const details = await load(path, parseJson);
+        if (details === undefined || isRecord(details)) return details;
+        problem(path, 'must be a group of named values, starting with {');
+    }
+
+    /** site settings, menus and other content there is only one of */
+    async function readData() {
+        const files: DataFile[] = [];
+
+        for (const path of paths) {
+            const name = path.match(DATA)?.[1];
+            if (!name) continue;
+
+            const file: DataFile = { name, path, value: await load(path, parseJson) };
+            const editPath = `_data/${name}.edit.yml`;
+            if (paths.includes(editPath)) {
+                const settings = await load(editPath, parseYaml);
+                const report = (text: string, field?: string) => problem(editPath, text, field);
+                if (settings !== undefined) file.field = readField(name, settings, report);
+            }
+            files.push(file);
+        }
+        return files;
+    }
+
+    function checkItems() {
+        const ids = new Map(types.map(({ name }) => [name, new Set<string>()]));
+        const slugs = new Map<string, string>();
+
+        for (const { type, id, path, values } of items) {
+            const slug = typeof values.slug === 'string' && values.slug ? values.slug : id;
+            ids.get(type)!.add(id).add(slug);
+
+            const other = slugs.get(`${type}/${slug}`);
+            if (other) problem(path, `has the same address, \`${slug}\`, as ${other}`, 'slug');
+            else slugs.set(`${type}/${slug}`, path);
+        }
+
+        for (const item of items) {
+            // its file is already reported as unreadable: a list of missing fields would only add noise
+            const broken = new Set(problems.filter((p) => !p.field).map((p) => p.path));
+            const source = (field: string) =>
+                item.sources[field.match(/^[^.[]+/)?.[0] ?? ''] ??
+                (paths.includes(item.path) ? item.path : `${item.path}/${DETAILS}`);
+
+            validateValues(item.values, item.fields, {
+                exists: (type, id) => ids.get(type)?.has(id) ?? true,
+                report: (text, field, level) => {
+                    const path = source(field);
+                    if (!broken.has(path) && !broken.has(item.path)) problem(path, text, field, level);
+                },
+            });
+        }
+    }
+
+    function checkData() {
+        const exists = (type: string, id: string) =>
+            !types.some(({ name }) => name === type) ||
+            items.some((item) => item.type === type && (item.id === id || item.values.slug === id));
+
+        for (const { name, path, value, field } of data) {
+            if (!field || value === undefined) continue;
+            if (isEmpty(value) && !field.required) continue;
+            validateValue(value, field, name, {
+                exists,
+                report: (text, key, level) => problem(path, text, key, level),
+            });
+        }
+    }
+}

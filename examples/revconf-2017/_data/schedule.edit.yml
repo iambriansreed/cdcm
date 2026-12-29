@@ -1,0 +1,9 @@
+type: list
+fields:
+  title: text
+  talk: { type: reference, to: talks }
+  description: textarea
+  location: text
+  track: text
+  start: { type: text, required: true }
+  end: { type: text, required: true }

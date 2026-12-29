@@ -1,0 +1,11 @@
+---
+content: pages
+edit:
+  title: { type: text, required: true }
+  address: text
+  phone: text
+  intro: { type: wysiwyg, file: intro.md }
+  body: { type: wysiwyg, file: body.md }
+---
+<h1>{{ page.title }}</h1>
+{{ page.body }}

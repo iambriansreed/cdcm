@@ -1,0 +1,5 @@
+type: list
+fields:
+  name: { type: text, required: true }
+  url: { type: url, required: true }
+  icon: text
