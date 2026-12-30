@@ -151,7 +151,6 @@ input.search { display: block; margin-bottom: 1rem; }
 .notice { min-height: 100%; display: grid; place-items: center; padding: 2rem; }
 .notice > div { max-width: 27rem; }
 .notice h1 { margin-bottom: .75rem; }
-.repo { flex: none; font-weight: 600; }
 /* the same, as a tooltip on GitHub's page */
 .tooltip { position: relative; padding: 1.1rem 1.25rem 1.25rem; font-size: .9375rem; }
 .tooltip h1 { font-size: 1.1875rem; margin: 0 2rem .4rem 0; }
@@ -222,3 +221,8 @@ a.button { background: var(--ins); color: var(--on-button); border-radius: var(-
     nav hr, nav .space, nav .number { display: none; }
     .entry .title { flex-wrap: wrap; }
 }
+
+/* links that look like the buttons next to them */
+a.plain { background: transparent; border: 1px solid var(--edge); color: inherit; padding: .5rem .9rem; flex: none; }
+a.github { color: inherit; flex: none; border-radius: var(--radius); }
+a.plain:hover, a.github:hover { background: var(--side); }

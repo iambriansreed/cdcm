@@ -261,6 +261,15 @@ async function owner() {
     const editor = await newTab(context, () => pressButton(page));
     await editor.getByRole('heading', { name: 'Pages' }).waitFor();
 
+    // the site opens at what they're editing, if that's published
+    const site = editor.getByRole('link', { name: 'View site' });
+    assert.equal(await site.getAttribute('href'), 'https://owner.github.io/site/');
+    assert.equal(await editor.getByRole('link', { name: 'See the repo on GitHub' }).getAttribute('href'), 'https://github.com/owner/site');
+    await editor.getByRole('navigation').getByRole('button', { name: 'People' }).click();
+    await editor.getByRole('button', { name: /Paul Rand/ }).click();
+    assert.equal(await site.getAttribute('href'), 'https://owner.github.io/site/people/paul-rand/');
+    await shot(editor, 'header');
+
     await editor.getByRole('button', { name: 'Schedule' }).first().click();
     await editor.getByRole('button', { name: /Lunch/ }).first().click();
     await editor.locator('[id="field-schedule[4].room"]').fill('Courtyard');
@@ -271,6 +280,7 @@ async function owner() {
     await editor.getByLabel('Title').fill('A new talk');
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await editor.getByRole('heading', { name: 'A new talk' }).waitFor();
+    assert.equal(await site.getAttribute('href'), 'https://owner.github.io/site/');
     await shot(editor, 'new');
     await editor.getByRole('button', { name: 'Save 2 changes' }).click();
     await editor.getByText('Fix these first').waitFor();

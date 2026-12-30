@@ -13002,6 +13002,14 @@ async function parseSite(source) {
   }
 }
 
+// ../core/dist/urls.js
+var HOME = "pages";
+var folderUrl = (type) => type === HOME ? "/" : `/${encodeURIComponent(type)}/`;
+function itemUrl({ type, id, values }) {
+  const slug = typeof values.slug === "string" && values.slug ? values.slug : id;
+  return folderUrl(type) + (slug === "index" ? "" : `${encodeURIComponent(slug)}/`);
+}
+
 // ../core/dist/node.js
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -15210,12 +15218,6 @@ var Di = q.lex;
 
 // dist/urls.js
 import path2 from "node:path/posix";
-var HOME = "pages";
-var folderUrl = (type) => type === HOME ? "/" : `/${encodeURIComponent(type)}/`;
-function itemUrl({ type, id, values }) {
-  const slug = typeof values.slug === "string" && values.slug ? values.slug : id;
-  return folderUrl(type) + (slug === "index" ? "" : `${encodeURIComponent(slug)}/`);
-}
 var isFolderItem = (item) => !/\.(md|html|json)$/.test(item.path);
 var isExternal = (url) => /^([a-z][a-z\d+.-]*:|\/\/|#|\/)/i.test(url);
 function createLinkResolver(items, files) {

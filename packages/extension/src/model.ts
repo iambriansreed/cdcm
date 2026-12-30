@@ -1,5 +1,5 @@
 // The website being edited: what's on GitHub, with unsaved changes on top.
-import { parseSite, type Field, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
+import { folderUrl, itemUrl, parseSite, type Field, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
 import { GitHubError, type FileChange, type GitHub, type Repo, type Saved, type Snapshot } from './github.ts';
 import { isBlank, isEqual, mergeValues, writeJson, writePage, type Values } from './write.ts';
 
@@ -308,6 +308,19 @@ export class Model {
                 (problem.path === path || problem.path.startsWith(`${path}/`)) &&
                 (this.checked || !isNew || problem.message !== 'is required')
         );
+    }
+
+    /** where something is on the published website, or its home page when that isn't sure */
+    pathOnSite(at: { item: string } | { type: string } | undefined): string {
+        const files = [...this.#files.keys()];
+        // a repo with more websites, or one in more designs, has them under addresses of its own
+        if (this.folder || !at || this.#snapshot.files.some(({ path }) => path.startsWith('_themes/'))) return '';
+        if ('type' in at) return files.includes(`${at.type}/index.html`) ? folderUrl(at.type).slice(1) : '';
+        const item = this.site.items.find(({ path }) => path === at.item);
+        const isPublished = files.some((file) => file === at.item || file.startsWith(`${at.item}/`));
+        // its address may be one of the changes
+        if (!item || !isPublished || (item.values.slug && this.edits.some(({ path }) => path === at.item))) return '';
+        return itemUrl(item).slice(1);
     }
 
     get edits(): Edit[] {

@@ -311,6 +311,15 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
         return () => chrome.runtime.onMessage.removeListener(listen);
     }, []);
 
+    // it moves when they give it a domain
+    const [site, setSite] = useState('');
+    const { isOnline } = model.repo;
+    useEffect(() => {
+        if (!isOnline) return;
+        const show = (url: string) => setSite(url.replace(/\/?$/, '/'));
+        void model.github.website(model.repo).then(({ url }) => show(url), () => show(`https://${addressOfSite(model.repo)}`));
+    }, [isOnline, publishing.now?.since]);
+
     const { edits } = model;
     const settings = model.site.data.filter((file) => file.field);
     const isAt = (at: Place['at'], key: string) =>
@@ -327,7 +336,12 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
                     {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
                 </button>
-                <a class="repo" href={`https://github.com/${repoName}`} target="_blank" rel="noopener">See the repo</a>
+                {site && (
+                    <a class="button plain" href={site + model.pathOnSite(place.at === 'item' ? { item: place.path } : place.at === 'list' ? { type: place.type } : undefined)} target="_blank" rel="noopener" title="Opens the published website in a new tab">View site</a>
+                )}
+                <a class="tool github" href={`https://github.com/${repoName}`} target="_blank" rel="noopener" aria-label="See the repo on GitHub" title="See the repo on GitHub">
+                    <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
+                </a>
             </header>
             <nav aria-label="Content">
                 {typesOf(model).map(({ name }) => (
