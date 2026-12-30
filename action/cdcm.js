@@ -15356,7 +15356,7 @@ async function buildSite(root, base = "", theme) {
       const from = item.sources[key] ?? item.path;
       page[key] = present(value, item.fields[key], from);
     }
-    Object.assign(page, { url, id, edit_url: editUrl(item) });
+    Object.assign(page, { url, id, edit_url: editUrl(root, item) });
   }
   function present(value, field, from) {
     if (!field || value === void 0 || value === null)
@@ -15454,11 +15454,14 @@ async function buildSite(root, base = "", theme) {
     }
   }
 }
-function editUrl(item) {
-  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+function editUrl(root, item) {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_WORKSPACE } = process.env;
   if (!GITHUB_REPOSITORY || !GITHUB_REF_NAME)
     return;
-  const file = item.path.split("/").map(encodeURIComponent).join("/");
+  const folder = GITHUB_WORKSPACE ? path3.relative(GITHUB_WORKSPACE, path3.resolve(root)) : "";
+  const inside = !folder.startsWith("..") && !path3.isAbsolute(folder);
+  const parts = [...inside ? folder.split(path3.sep) : [], ...item.path.split("/")];
+  const file = parts.filter(Boolean).map(encodeURIComponent).join("/");
   const action = isFolderItem(item) ? "tree" : "edit";
   return `${GITHUB_SERVER_URL ?? "https://github.com"}/${GITHUB_REPOSITORY}/${action}/${GITHUB_REF_NAME}/${file}`;
 }
