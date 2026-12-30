@@ -11,6 +11,8 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const DATETIME = /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+const COLOR = /^#[0-9a-f]{6}$/i;
+
 /** `2026-02-30` has the right shape but is not a day */
 function isDay(text: string) {
     if (!DATE.test(text)) return false;
@@ -52,6 +54,9 @@ function checkText(value: unknown, field: Field, name: string, { report, exists 
 
     if (field.type === 'email' && !EMAIL.test(value))
         report(`\`${value}\` is not an email address`, name);
+
+    if (field.type === 'color' && !COLOR.test(value))
+        report(`\`${value}\` is not a color like #0b7a33`, name);
 
     if (field.type === 'url' && !isUrl(value))
         report(`\`${value}\` is not a web address. Start it with https://`, name);

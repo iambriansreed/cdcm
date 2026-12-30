@@ -6,6 +6,7 @@
     "type": "module",
     "license": "ISC",
     "engines": { "node": ">=22.12" },
+    "exports": { "./site": { "types": "./dist/site.d.ts", "default": "./dist/site.js" } },
     "bin": { "cdcm": "bin/cdcm.js" },
     "scripts": {
         "build": "rm -rf dist && tsc && npm run bundle",

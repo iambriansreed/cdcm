@@ -1,7 +1,8 @@
 // The website being edited: what's on GitHub, with unsaved changes on top.
-import { folderUrl, itemUrl, parseSite, type Field, type Fields, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
+import { folderUrl, itemUrl, parseSite, type Field, type Fields, type Item, type Problem, type Site, type Source } from '@iambriansreed/cdcm-core';
 import { GitHubError, type FileChange, type GitHub, type Repo, type Saved, type Snapshot } from './github.ts';
-import { readForm, writeForm } from './forms.ts';
+import { renderSite } from '@iambriansreed/cdcm-cli/site';
+import { readForm, splitHeader, writeForm } from './forms.ts';
 import { isBlank, isEqual, mergeValues, writeJson, writePage, type Values } from './write.ts';
 
 /** `base` is the version it was made from, to notice when somebody else changed it too */
@@ -48,6 +49,9 @@ export type Form = {
     /** its items have a folder each, with room for files of their own */
     inFolders: boolean;
 };
+/** `people/index.html` is the list of people. A page in a content folder isn't code */
+export const isCode = (path: string) => /^_layouts\/[^/]+\.html$|^_includes\/.+\.html$|^[^._/][^/]*\/(layout|index)\.html$|^(404|index)\.html$|^assets\/.+\.css$/.test(path);
+
 const isForm = (path: string) => /^[^/]+\/layout\.html$|^_layouts\/[^/]+\.html$|\.edit\.yml$/.test(path);
 
 export const slugify = (text: string) =>
@@ -66,6 +70,18 @@ function toBase64(bytes: Uint8Array) {
     return btoa(text);
 }
 
+/** what a file with code is for, in the middle of a sentence */
+export function codeName(path: string) {
+    if (path === `${LAYOUTS}index.html`) return 'every page';
+    if (path === '404.html') return 'the page for a wrong address';
+    if (path === 'index.html') return 'the home page';
+    const layout = path.match(/^_layouts\/(.+)\.html$|^([^_/]+)\/layout\.html$/);
+    if (layout) return `one page in ${humanize(layout[1] ?? layout[2]!)}`;
+    const list = path.match(/^([^_/]+)\/index\.html$/);
+    if (list) return `the list of ${humanize(list[1]!).toLowerCase()}`;
+    return path.replace(/^_includes\//, '').replace(/^assets\//, '');
+}
+
 /** the folders of a repo that hold a website */
 export const websitesIn = (snapshot: Snapshot) =>
     snapshot.files
@@ -82,6 +98,8 @@ export class Model {
     #snapshot: Snapshot;
     /** path in the website → the file in the repo */
     #files = new Map<string, { path: string; sha: string }>();
+    /** a design kept in another folder: its pieces and styles, by the path they'd have in the website */
+    #design = new Map<string, { path: string; sha: string }>();
     #texts = new Map<string, string>();
     #pictures = new Map<string, Promise<string>>();
     changes = new Map<string, Change>();
@@ -132,6 +150,7 @@ export class Model {
     #index() {
         const root = this.folder ? `${this.folder}/` : '';
         const all = this.#snapshot.files;
+        this.#design = new Map();
         this.#files = new Map(
             all
                 .filter(({ path }) => path.startsWith(root))
@@ -144,9 +163,12 @@ export class Model {
             .filter(({ path }) => path.endsWith(`/${LAYOUTS}index.html`))
             .sort((a, b) => Number(b.path.startsWith(root)) - Number(a.path.startsWith(root)))[0];
         if (!theme) return;
-        const design = theme.path.slice(0, -'index.html'.length);
-        for (const file of all)
-            if (file.path.startsWith(design)) this.#files.set(LAYOUTS + file.path.slice(design.length), file);
+        const design = theme.path.slice(0, -`${LAYOUTS}index.html`.length);
+        for (const file of all) {
+            const path = file.path.startsWith(design) ? file.path.slice(design.length) : '';
+            if (path.startsWith(LAYOUTS)) this.#files.set(path, file);
+            else if (/^(_includes|assets)\//.test(path)) this.#design.set(path, file);
+        }
     }
 
     /** only what the checker reads */
@@ -165,7 +187,7 @@ export class Model {
     }
 
     #original(path: string): string {
-        return this.#texts.get(this.#files.get(path)?.sha ?? '') ?? '';
+        return this.#texts.get((this.#design.get(path) ?? this.#files.get(path))?.sha ?? '') ?? '';
     }
 
     // ---------- editing ----------
@@ -319,8 +341,68 @@ export class Model {
     }
 
     async editForm(path: string, fields: Fields) {
-        this.#set(path, { text: writeForm(this.#original(path), !path.endsWith('.yml'), fields) });
+        const isLayout = !path.endsWith('.yml');
+        // from what's on GitHub, so putting a box back leaves no trace
+        const text = writeForm(this.#original(path), isLayout, fields);
+        this.#set(path, { text: isLayout ? splitHeader(text)[0] + splitHeader(this.textOf(path))[1] : text });
         await this.#changed();
+    }
+
+    // ---------- design ----------
+
+    textOf(path: string): string {
+        const change = this.changes.get(path);
+        return change?.remove ? '' : (change?.text ?? this.#original(path));
+    }
+
+    /** the files that say what the website looks like. Call `readDesign` before reading them */
+    get codeFiles(): string[] {
+        const all = [...new Set([...this.#files.keys(), ...this.#design.keys(), ...this.changes.keys()])];
+        const types = this.site.types.map(({ name }) => name);
+        return all
+            .filter((path) => isCode(path) && (!/^[^_/]+\//.test(path) || path.startsWith('assets/') || types.includes(path.split('/')[0]!)))
+            .sort();
+    }
+
+    /** the pieces and styles, which only the preview and the code editor need */
+    async readDesign() {
+        const files = [...this.#files, ...this.#design].filter(([path]) => isCode(path));
+        const wanted = files.map(([, { sha }]) => sha).filter((sha) => !this.#texts.has(sha));
+        if (!wanted.length) return;
+        for (const [sha, text] of await this.github.texts(this.repo, [...new Set(wanted)])) this.#texts.set(sha, text);
+    }
+
+    /** the part people see. The settings above it belong to the form */
+    codeIn(path: string) {
+        return splitHeader(this.textOf(path))[1];
+    }
+
+    async editCode(path: string, code: string) {
+        this.#set(path, { text: splitHeader(this.textOf(path))[0] + code });
+        await this.#changed();
+    }
+
+    isCodeEdited(path: string) {
+        return this.changes.has(path) && this.codeIn(path) !== splitHeader(this.#original(path))[1];
+    }
+
+    /** the form of the same file keeps its changes */
+    async undoCode(path: string) {
+        await this.editCode(path, splitHeader(this.#original(path))[1]);
+    }
+
+    /** everything the builder needs to make a page */
+    get source(): Source {
+        const paths = [...new Set([...this.#files.keys(), ...this.#design.keys(), ...this.changes.keys()])].filter((path) => !this.changes.get(path)?.remove);
+        return { paths, read: async (path) => this.textOf(path) };
+    }
+
+    /** what stops the website from being built, that only shows when every page is made */
+    async designProblems(): Promise<Problem[]> {
+        if (![...this.changes.keys()].some((path) => isCode(path) || isForm(path))) return [];
+        await this.readDesign();
+        const { problems } = await renderSite(this.source);
+        return problems.filter(({ level, message }) => level === 'error' && message.startsWith("can't be used"));
     }
 
     /** the names of what doesn't fit a box, now that it has changed */
@@ -433,7 +515,7 @@ export class Model {
         const change = this.changes.get(path);
         if (change?.remove) return;
         if (change?.base64) return `data:${mimeOf(path)};base64,${change.base64}`;
-        const file = this.#files.get(path);
+        const file = this.#design.get(path) ?? this.#files.get(path);
         if (!file) return;
         let url = this.#pictures.get(file.sha);
         if (!url) {
@@ -481,9 +563,15 @@ export class Model {
         const edits = new Map<string, Edit>();
         for (const [path, change] of this.changes) {
             const [folder, second] = path.split('/') as [string, string];
+            const isLayout = isForm(path) && isCode(path);
+            if (isLayout ? splitHeader(this.textOf(path))[0] === splitHeader(this.#original(path))[0] : isCode(path)) {
+                edits.set(path, { path, name: `The design of ${codeName(path)}`, what: 'Changed' });
+                continue;
+            }
             if (folder === 'assets') continue;
             if (isForm(path)) {
-                edits.set(path, { path, name: `The form for ${this.forms.find((form) => form.path === path)?.name ?? humanize(second)}`, what: 'Changed' });
+                const isBoth = isLayout && splitHeader(this.textOf(path))[1] !== splitHeader(this.#original(path))[1];
+                edits.set(path, { path, name: `The form ${isBoth ? 'and design ' : ''}for ${this.forms.find((form) => form.path === path)?.name ?? humanize(second)}`, what: 'Changed' });
                 continue;
             }
             if (folder === '_data') {
@@ -558,5 +646,7 @@ const problemKey = ({ path, field, message }: Problem) => JSON.stringify([path, 
 
 export function mimeOf(path: string) {
     const extension = path.split('.').pop()!.toLowerCase();
+    const other = { css: 'text/css', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf', mp4: 'video/mp4', webm: 'video/webm', mp3: 'audio/mpeg' }[extension];
+    if (other) return other;
     return `image/${{ jpg: 'jpeg', svg: 'svg+xml' }[extension] ?? extension}`;
 }

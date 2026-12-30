@@ -26,7 +26,7 @@ export function FormsPage({ model, onOpen }: { model: Model; onOpen: (path: stri
     );
 }
 
-export function FormPage({ model, path, later, flush, refresh, onBack }: { model: Model; path: string; later: (run: () => Promise<void>) => void; flush: () => Promise<void>; refresh: () => void; onBack: () => void }) {
+export function FormPage({ model, path, later, flush, refresh, onBack, onCode }: { model: Model; path: string; onCode: (path: string) => void; later: (run: () => Promise<void>) => void; flush: () => Promise<void>; refresh: () => void; onBack: () => void }) {
     const form = model.forms.find((form) => form.path === path);
     const [fields, setFields] = useState<Fields>(form?.fields ?? {});
     const [round, setRound] = useState(0);
@@ -54,7 +54,7 @@ export function FormPage({ model, path, later, flush, refresh, onBack }: { model
                 }} />
             <p class="help after">
                 Removing a box doesn't delete what people wrote in it, and the design may still show it.
-                {form.isLayout && <> A new box shows up on the website once the design uses it. <a href={model.codeOf(path)} target="_blank" rel="noopener">See the design on GitHub</a></>}
+                {form.isLayout && <> A new box shows up on the website once the design uses it. <button type="button" class="link" onClick={() => onCode(path)}>Edit the design</button></>}
             </p>
         </>
     );
@@ -190,6 +190,7 @@ function Box({ model, form, name, field, old, isInside, path, onChange }: { mode
             <div class="field checks">
                 {field.type !== 'boolean' && <label class="check"><input type="checkbox" checked={Boolean(field.required)} disabled={isName} onChange={(event) => set('required', event.currentTarget.checked)} />Has to be filled in</label>}
                 {(field.type === 'select' || field.type === 'reference') && <label class="check"><input type="checkbox" checked={Boolean(field.multiple)} onChange={(event) => set('multiple', event.currentTarget.checked)} />Can have more than one</label>}
+                {field.type === 'select' && field.multiple && <label class="check"><input type="checkbox" checked={Boolean(field.ordered)} onChange={(event) => set('ordered', event.currentTarget.checked)} />People choose the order</label>}
             </div>
         </>
     );

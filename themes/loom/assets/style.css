@@ -47,6 +47,10 @@
     --pick: 4px;
 
     --display: Handjet, 'Familjen Grotesk', ui-monospace, monospace;
+    /* Handjet is narrow. Wider letters get smaller, so the same words fit */
+    --fit: 1;
+    --label: var(--weld);
+    --words: 'Familjen Grotesk', system-ui, sans-serif;
     --side: clamp(1rem, 4vw, 3.5rem);
 }
 
@@ -77,12 +81,12 @@ html { background: var(--ground); -webkit-text-size-adjust: 100%; }
 body {
     background: var(--ground);
     color: var(--text);
-    font: 400 1.0625rem/1.55 'Familjen Grotesk', system-ui, sans-serif;
+    font: 400 1.0625rem/1.55 var(--words);
     overflow-wrap: break-word;
 }
 h1, h2, h3 { font-family: var(--display); font-weight: 600; line-height: .92; text-wrap: balance; }
 a { color: inherit; text-decoration-thickness: 2px; text-underline-offset: .2em; text-decoration-color: var(--weld); }
-a:hover { color: var(--weld); }
+a:hover { color: var(--label); }
 :focus-visible { outline: 3px solid var(--weld); outline-offset: 3px; }
 img { max-width: 100%; }
 
@@ -102,6 +106,8 @@ img { max-width: 100%; }
 .selvedge a:hover { background: var(--weld); }
 .selvedge :focus-visible, .selvedge-far :focus-visible { outline-color: var(--indigo); outline-offset: 0; }
 .site-title { font-size: 1.75rem; font-weight: 700; line-height: 1; }
+.site-title img { display: block; max-height: 3rem; }
+.upright .site-title img { max-width: 3rem; max-height: 10rem; }
 .selvedge nav { display: flex; flex-wrap: wrap; margin: .25rem -.5rem 0; }
 .selvedge nav a { font-size: 1.375rem; font-weight: 500; line-height: 1; padding: .6rem .5rem; }
 .selvedge a[aria-current] { background: var(--madder); color: #fff; }
@@ -161,13 +167,13 @@ img { max-width: 100%; }
 .cloth > .warp { position: absolute; inset: 0; }
 .cloth .weft { height: calc(min(var(--m), 240) * var(--u)); height: round(calc(min(var(--m), 240) * var(--u)), var(--size)); }
 .hero-text { padding: clamp(1.5rem, 4vw, 3rem) var(--side); }
-.hero h1 { font-size: clamp(3.75rem, 21cqw, 13.5rem); line-height: .74; padding-bottom: .1em; }
+.hero h1 { font-size: calc(var(--fit) * clamp(3.75rem, 21cqw, 13.5rem)); line-height: .74; padding-bottom: .1em; }
 .hero-more { display: flex; flex-wrap: wrap; gap: 1.25rem 3rem; align-items: center; margin-top: clamp(1.25rem, 3vw, 2.5rem); }
-.hero-when { font-size: 1.25rem; font-weight: 700; line-height: 1.4; color: var(--weld); }
+.hero-when { font-size: 1.25rem; font-weight: 700; line-height: 1.4; color: var(--label); }
 .hero-tickets { flex: none; }
 @media (min-width: 1000px) {
     .hero-text { display: grid; grid-template-columns: auto minmax(16rem, 1fr); gap: 2rem 4cqw; align-items: end; }
-    .hero h1 { font-size: 15cqw; }
+    .hero h1 { font-size: calc(var(--fit) * 15cqw); }
     .hero-more { display: grid; justify-items: start; margin: 0 0 .5rem; }
 }
 .hero-body { flex: 1 1 18rem; max-width: 34rem; font-size: 1.25rem; line-height: 1.4; }
@@ -181,7 +187,7 @@ img { max-width: 100%; }
 /* ---------- lengths ---------- */
 
 .length { padding: clamp(2.5rem, 6vw, 5rem) 0 0; }
-.big { font-size: clamp(3.5rem, 9vw, 8rem); line-height: .8; padding: 0 var(--side) .25em; }
+.big { font-size: calc(var(--fit) * clamp(3.5rem, 9vw, 8rem)); line-height: .8; padding: 0 var(--side) .25em; }
 .day { font-size: clamp(2rem, 3.4vw, 2.75rem); font-weight: 500; padding: 1.5rem var(--side) .75rem; }
 .day-cloth .day { padding-right: calc(var(--hang) + 1rem); }
 .day-cloth + .day-cloth .day { padding-top: 3.5rem; }
@@ -238,7 +244,7 @@ img { max-width: 100%; }
 .talk-text h3 { font-size: 2.375rem; }
 .talk-text h3 a { text-decoration: none; }
 .talk-text h3 a:hover { text-decoration: underline; }
-.by { color: var(--weld); margin: .4rem 0 .6rem; line-height: 1.35; }
+.by { color: var(--label); margin: .4rem 0 .6rem; line-height: 1.35; }
 
 /* sponsors: labels sewn on */
 .level { display: grid; border-top: 2px solid var(--ground-deep); padding: 1.25rem var(--side); gap: .75rem 1.5rem; }
@@ -271,13 +277,13 @@ main { container-type: inline-size; }
 .piece { display: grid; grid-template-columns: minmax(0, 1fr) var(--hang); --hang: 14cqw; min-height: 70vh; }
 .piece-text { position: relative; z-index: 1; padding: clamp(2rem, 5vw, 4rem) 1rem clamp(3rem, 6vw, 5rem) var(--side); }
 .piece-warp { background: var(--ground-deep); }
-.prose h1 { font-size: clamp(3.25rem, 8.5vw, 7.5rem); line-height: .82; margin-bottom: 1.75rem; }
+.prose h1 { font-size: calc(var(--fit) * clamp(3.25rem, 8.5vw, 7.5rem)); line-height: .82; margin-bottom: 1.75rem; }
 .prose h2 { font-size: 2.25rem; margin: 2.5rem 0 .75rem; position: relative; }
 .prose p, .prose ul, .prose ol { max-width: 38rem; margin-bottom: 1rem; }
 .prose ul:not([class]) { list-style: square; padding-left: 1.25rem; }
 .prose ol { list-style: decimal; padding-left: 1.5rem; }
 .prose li + li { margin-top: .35rem; }
-.prose li::marker { color: var(--weld); }
+.prose li::marker { color: var(--label); }
 .piece .prose h2::after, .slot::after { inset: 0 calc(-1rem - var(--hang)) 0 auto; width: var(--hang); }
 .talk-page { --hang: 22cqw; }
 .talk-page .warp > i { background: var(--yarn); }
@@ -294,7 +300,7 @@ main { container-type: inline-size; }
 .piece-short + .length { padding-top: 0; }
 @media (min-width: 700px) { .piece-short { --hang: 46cqw; } }
 
-.kind { font: 500 1.875rem/1 var(--display); color: var(--weld); }
+.kind { font: 500 1.875rem/1 var(--display); color: var(--label); }
 
 /* ---------- somebody's page ---------- */
 
@@ -322,7 +328,7 @@ main { container-type: inline-size; }
 .lost { position: relative; min-height: 80vh; display: grid; align-items: center; background: var(--ground-deep); }
 .lost > .warp { position: absolute; inset: 0; }
 .lost-text { position: relative; background: var(--ground); padding: 3rem var(--side); }
-.lost h1 { font-size: clamp(3.25rem, 9vw, 8rem); margin-bottom: 1rem; }
+.lost h1 { font-size: calc(var(--fit) * clamp(3.25rem, 9vw, 8rem)); margin-bottom: 1rem; }
 
 /* ---------- hem ---------- */
 

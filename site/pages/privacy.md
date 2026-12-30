@@ -25,7 +25,7 @@ You can also withdraw its access in [your GitHub settings](https://github.com/se
 
 The extension sends your sign-in and your changes to GitHub, over an encrypted connection, and to nobody else. [GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement) covers what happens there. Changes you publish or suggest are public, along with your GitHub account name, because they go to a public repo.
 
-If a page you edit shows a picture from another website, your browser loads the picture from that website, as it would on any page.
+If a page you edit, or its preview, uses a picture, style or font from another website, your browser loads it from there, as it would on any page. The preview is made in your browser and never runs the page's scripts.
 
 Your data is never sold, used for advertising, used to judge credit, or used for anything except editing the website you opened.
 

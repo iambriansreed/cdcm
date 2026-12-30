@@ -1,6 +1,6 @@
 {
     "name": "@iambriansreed/cdcm-extension",
-    "version": "0.2.1",
+    "version": "0.3.0",
     "private": true,
     "description": "A Chrome extension that edits CDCM websites on github.com",
     "type": "module",
@@ -13,7 +13,16 @@
         "test": "npm run build && node --test \"test/*.test.js\""
     },
     "dependencies": {
+        "@codemirror/commands": "^6.11.2",
+        "@codemirror/lang-css": "^6.3.1",
+        "@codemirror/lang-html": "^6.4.12",
+        "@codemirror/lang-liquid": "^6.3.4",
+        "@codemirror/language": "^6.13.1",
+        "@codemirror/state": "^6.7.6",
+        "@codemirror/view": "^6.44.5",
+        "@iambriansreed/cdcm-cli": "0.0.0",
         "@iambriansreed/cdcm-core": "0.0.0",
+        "@lezer/highlight": "^1.2.5",
         "jsonc-parser": "^3.3.1",
         "markdown-it": "^15.3.0",
         "preact": "^11.3.0",

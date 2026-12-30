@@ -13,6 +13,7 @@ const SETTINGS: Record<string, (value: unknown) => boolean> = {
     help: (value) => typeof value === 'string',
     required: (value) => typeof value === 'boolean',
     multiple: (value) => typeof value === 'boolean',
+    ordered: (value) => typeof value === 'boolean',
     max: (value) => typeof value === 'number' && value > 0,
     options: (value) => Array.isArray(value) && value.length > 0,
     to: (value) => typeof value === 'string',

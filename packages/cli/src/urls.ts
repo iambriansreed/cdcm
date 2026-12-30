@@ -1,9 +1,21 @@
-import path from 'node:path/posix';
 import { type Item, itemUrl } from '@iambriansreed/cdcm-core';
 
 export { folderUrl, HOME, itemUrl } from '@iambriansreed/cdcm-core';
 
 export const isFolderItem = (item: Item) => !/\.(md|html|json)$/.test(item.path);
+
+const folderOf = (file: string) => file.split('/').slice(0, -1).join('/');
+
+/** `people/ray-eames` and `../brian-reed` make `people/brian-reed` */
+function join(folder: string, link: string) {
+    const parts = folder ? folder.split('/') : [];
+    for (const part of link.split('/')) {
+        // above the top of the site, there's nothing to find
+        if (part === '..' && parts.length && parts.at(-1) !== '..') parts.pop();
+        else if (part && part !== '.') parts.push(part);
+    }
+    return parts.join('/');
+}
 
 const isExternal = (url: string) => /^([a-z][a-z\d+.-]*:|\/\/|#|\/)/i.test(url);
 
@@ -21,7 +33,7 @@ export function createLinkResolver(items: Item[], files: Map<string, string>) {
         const [, target = '', suffix = ''] = link.match(/^([^?#]*)(.*)$/s) ?? [];
         let file: string;
         try {
-            file = path.join(path.dirname(from), decodeURIComponent(target)).replace(/\/$/, '');
+            file = join(folderOf(from), decodeURIComponent(target));
         } catch {
             return link;
         }
@@ -29,7 +41,7 @@ export function createLinkResolver(items: Item[], files: Map<string, string>) {
         const item =
             byPath.get(file) ??
             // a text file inside an item's folder is part of its page
-            (/\.(md|json)$/.test(file) ? byPath.get(path.dirname(file)) : undefined);
+            (/\.(md|json)$/.test(file) ? byPath.get(folderOf(file)) : undefined);
         const url = item ? itemUrl(item) : files.get(file);
         return url === undefined ? link : url + suffix;
     };

@@ -43,7 +43,7 @@ jobs:
             - name: Build the extension people download
               run: |
                   npm ci
-                  npm run build -w packages/core -w packages/extension
+                  npm run build -w packages/core -w packages/cli -w packages/extension
                   cp -r packages/extension/dist cdcm-extension
                   zip -qr extension.zip cdcm-extension
 

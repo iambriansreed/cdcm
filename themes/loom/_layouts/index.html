@@ -10,17 +10,18 @@ edit:
         <meta name="viewport" content="width=device-width, initial-scale=1" />
         <title>{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | default: page.name }} | {{ site.title }}{% endif %}</title>
         <meta name="description" content="{{ page.description | default: page.summary | default: site.description }}" />
-        <meta name="theme-color" content="#0d2a26" />
+        <meta name="theme-color" content="{{ site.data.design.background | default: '#0d2a26' }}" />
         <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
         <link rel="preload" href="/assets/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin />
         <link rel="stylesheet" href="/assets/style.css" />
+        {% include design.html %}
     </head>
     {% assign warps = 0 %}{% for person in site.people %}{% if person.role contains 'Speaker' %}{% assign warps = warps | plus: 1 %}{% endif %}{% endfor %}
     {% comment %} A long menu doesn't fit down the side, so it stays across the top {% endcomment %}
     <body{% if site.data.menu.size < 8 %} class="upright"{% endif %} style="--warps: {{ warps | at_least: 1 }}">
         <a class="skip" href="#main">Skip to content</a>
         <header class="selvedge">
-            <a class="site-title" href="/"{% if page.url == '/' %} aria-current="page"{% endif %}>{{ site.title }}</a>
+            <a class="site-title" href="/"{% if page.url == '/' %} aria-current="page"{% endif %}>{% if site.data.design.logo %}<img src="{{ site.data.design.logo }}" alt="{{ site.title }}" />{% else %}{{ site.title }}{% endif %}</a>
             <nav aria-label="Main">
                 {% for link in site.data.menu %}
                 <a href="{{ link.url }}"{% if link.url == page.url %} aria-current="page"{% endif %}>{{ link.label }}</a>

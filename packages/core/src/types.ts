@@ -9,6 +9,7 @@ export const FIELD_TYPES = [
     'datetime',
     'url',
     'email',
+    'color',
     'select',
     'list',
     'group',
@@ -30,6 +31,8 @@ export type Field = {
     options?: string[];
     /** select and reference: allow several values */
     multiple?: boolean;
+    /** select, with several values: their order matters, so people can change it */
+    ordered?: boolean;
     /** reference: the content type it points to */
     to?: string;
     /** wysiwyg, code and image: the file in the item's folder that holds the value */

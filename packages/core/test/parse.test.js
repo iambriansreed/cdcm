@@ -239,3 +239,12 @@ test('content works with only a main layout, in files and in folders', async () 
         { body: 'Us' },
     ]);
 });
+
+test('colors are written in full', async () => {
+    const site = await parse({
+        'pages/index.md': '---\ntitle: Home\n---\n',
+        '_data/design.edit.yml': 'type: group\nfields:\n  text: color\n  order: { type: select, options: [A, B], multiple: true, ordered: true }\n  back: color\n',
+        '_data/design.json': '{ "text": "#0B7a33", "back": "red;} body{", "order": ["B", "A"] }',
+    });
+    assert.deepEqual(lines(site), ['error _data/design.json design.back `red;} body{` is not a color like #0b7a33']);
+});
