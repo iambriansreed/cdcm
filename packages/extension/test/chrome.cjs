@@ -100,7 +100,7 @@ async function guest() {
     assert.equal(await page.locator('html > div').count(), 0, 'no button on other repos');
 
     // the link on a website leads to GitHub's own editor
-    await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
+    await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.dev/' });
     const connect = tooltip.getByRole('button', { name: 'Connect to GitHub' });
     await connect.waitFor();
     await shot(page, 'connect');
@@ -181,13 +181,13 @@ async function guest() {
 async function visits() {
     const { context, page, errors, tooltip } = await start({ canPublish: true, signedIn: true });
     const talk = 'https://github.com/owner/site/blob/main/talks/start-with-the-thread.md';
-    await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
+    await page.goto(talk, { referer: 'https://demo.cdcm.dev/' });
     const yes = tooltip.getByRole('button', { name: 'Edit this page' });
     await yes.waitFor();
     await shot(page, 'ask');
     await lastClick(tooltip.getByRole('button', { name: 'Close' }));
     await page.locator('iframe').waitFor({ state: 'detached' });
-    await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
+    await page.goto(talk, { referer: 'https://demo.cdcm.dev/' });
     // nobody can press it before it shows, but Playwright tries
     await page.waitForFunction(() => document.querySelector('iframe[title="CDCM"]')?.parentElement.style.opacity === '1');
     const editor = await newTab(context, () => lastClick(yes));
@@ -317,9 +317,9 @@ async function owner() {
     await shot(editor, 'publishing-badge');
     await editor.getByRole('button', { name: 'Publishing' }).click();
     await editor.locator('.now', { hasText: 'Putting it online' }).waitFor();
-    github.builds = [{ run: { status: 'completed', conclusion: 'success' }, upload: { state: 'success', environment_url: 'https://demo.cdcm.iambrian.com/' } }];
+    github.builds = [{ run: { status: 'completed', conclusion: 'success' }, upload: { state: 'success', environment_url: 'https://demo.cdcm.dev/' } }];
     await editor.getByRole('heading', { name: "It's live" }).waitFor();
-    assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://demo.cdcm.iambrian.com/');
+    assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://demo.cdcm.dev/');
     await shot(editor, 'live');
     await editor.getByRole('button', { name: 'Keep editing' }).click();
     assert.equal(await editor.locator('.state').count(), 0);
@@ -744,7 +744,7 @@ async function bulk() {
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
         const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
-        await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
+        await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.dev/' });
         await tooltip.getByRole('button', { name: 'Edit this page' }).waitFor();
         await shot(page, `${name}-ask`);
         const editor = await newTab(context, () => lastClick(tooltip.getByRole('button', { name: 'Edit this page' })));

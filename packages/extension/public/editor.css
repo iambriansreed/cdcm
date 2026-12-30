@@ -4,7 +4,7 @@
     font-weight: 400 900;
 }
 
-/* the same colors as cdcm.iambrian.com */
+/* the same colors as cdcm.dev */
 :root {
     color-scheme: light dark;
     --background: light-dark(#ffffff, #0f1317);

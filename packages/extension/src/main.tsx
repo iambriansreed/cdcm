@@ -160,7 +160,7 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
                             : 'Your website lives in your GitHub account. Connect it once, and the rest happens here.'}
                     </p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
-                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. It can see which organizations you're in, so you can pick one for a new website. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
+                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. It can see which organizations you're in, so you can pick one for a new website. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.dev/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
             )}
             {error && <p class="mistake" role="alert">{error}</p>}
@@ -217,7 +217,7 @@ function Loader({ onSignOut }: { onSignOut: () => void }) {
         return (
             <Notice>
                 <h1>This isn't a CDCM website</h1>
-                <p>The editor works on websites made with CDCM. <a href="https://cdcm.iambrian.com/start/" target="_blank" rel="noopener">Make one</a></p>
+                <p>The editor works on websites made with CDCM. <a href="https://cdcm.dev/start/" target="_blank" rel="noopener">Make one</a></p>
             </Notice>
         );
     if (opened && opened.folders.length > 1)

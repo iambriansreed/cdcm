@@ -1,6 +1,6 @@
 [
     { "label": "Get started", "url": "/start/" },
     { "label": "Extension", "url": "/extension/" },
-    { "label": "Demo", "url": "https://demo.cdcm.iambrian.com" },
+    { "label": "Demo", "url": "https://demo.cdcm.dev" },
     { "label": "GitHub", "url": "https://github.com/iambriansreed/cdcm" }
 ]
