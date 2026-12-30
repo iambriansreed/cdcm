@@ -185,6 +185,8 @@ async function visits() {
     await tooltip.getByRole('button', { name: 'Close' }).click();
     assert.equal(await page.locator('iframe').count(), 0);
     await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
+    // nobody can press it before it shows, but Playwright tries
+    await page.waitForFunction(() => document.querySelector('iframe[title="CDCM"]')?.parentElement.style.opacity === '1');
     const editor = await newTab(context, () => yes.click());
     await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
     await editor.locator('#field-summary').fill('Half a thought');

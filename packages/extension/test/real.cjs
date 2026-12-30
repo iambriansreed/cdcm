@@ -1,0 +1,125 @@
+// Makes a website with the extension on the real GitHub, changes it, and
+// removes it again. Runs every night: see .github/workflows/nightly.yml
+//
+// TEST_ACCOUNT_TOKEN is a classic token of an account that's only for this,
+// with `public_repo`, which is what the extension asks people for, and
+// `delete_repo` to clean up. DRY_RUN=1 uses the stand-in for GitHub instead.
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const DRY = Boolean(process.env.DRY_RUN);
+const TOKEN = DRY ? 't' : process.env.TEST_ACCOUNT_TOKEN;
+const extension = path.join(__dirname, '../dist');
+const title = `Nightly ${new Date().toISOString().slice(0, 16).replace(/\D/g, '')}`;
+const name = title.toLowerCase().replace(' ', '-');
+
+const api = (address, method = 'GET') =>
+    fetch(`https://api.github.com${address}`, { method, headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'cdcm-nightly' } });
+
+async function step(words, action) {
+    const start = Date.now();
+    try {
+        const answer = await action();
+        console.log(`✓ ${words} (${Math.round((Date.now() - start) / 1000)} s)`);
+        return answer;
+    } catch (error) {
+        console.log(`✗ ${words}`);
+        throw error;
+    }
+}
+
+(async () => {
+    assert.ok(TOKEN, 'TEST_ACCOUNT_TOKEN is missing');
+    const login = DRY ? 'brian' : (await (await api('/user')).json()).login;
+    assert.ok(login, "GitHub doesn't accept the token");
+    // it removes a repo at the end, so it stays away from the account with the real ones
+    assert.notEqual(login.toLowerCase(), (process.env.GITHUB_REPOSITORY_OWNER ?? 'iambriansreed').toLowerCase(), 'Use an account that is only for tests');
+    const repo = `${login}/${name}`;
+    const context = await chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+        viewport: { width: 1280, height: 860 },
+    });
+    let page;
+    let isMade = false;
+    try {
+        if (DRY) await pretend(context);
+        const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+        await worker.evaluate((token) => chrome.storage.local.set({ signIn: { token } }), TOKEN);
+        page = await context.newPage();
+        await page.goto(`${worker.url().split('/').slice(0, 3).join('/')}/editor.html?repo=&path=`);
+
+        await step('The form knows who they are', () => page.getByLabel("What's it called?").fill(title));
+        await step('It copies the template', async () => {
+            isMade = true;
+            await page.getByRole('button', { name: 'Make it and put it online' }).click();
+            const refused = page.getByRole('heading', { name: 'One step on GitHub' });
+            await page.waitForURL(/new=1/, { timeout: 90_000 }).catch(async () => {
+                throw new Error((await refused.isVisible()) ? 'GitHub refused the copy' : await page.locator('main').innerText());
+            });
+        });
+        await step('It turns on Pages and publishes', async () => {
+            const live = page.getByRole('heading', { name: 'Your website is online' });
+            const refused = page.getByRole('heading', { name: 'One step on GitHub' });
+            await live.or(refused).first().waitFor({ timeout: 6 * 60_000 });
+            assert.equal(await refused.count(), 0, 'GitHub refused to turn on Pages');
+        });
+        const site = await page.getByRole('link', { name: 'See the website' }).getAttribute('href');
+        if (!DRY) await step(`${site} shows the name`, () => shows(site, title));
+
+        const change = `Changed ${title}`;
+        await step('It publishes a change', async () => {
+            await page.getByRole('button', { name: 'Keep editing' }).click();
+            await page.getByRole('button', { name: 'Site settings' }).click();
+            await page.getByLabel(/^(Title|Name)/).first().fill(change);
+            await page.getByRole('button', { name: /^Save 1 change/ }).click();
+            await page.getByRole('button', { name: 'Publish now' }).click();
+            await page.getByRole('heading', { name: "It's live" }).waitFor({ timeout: 6 * 60_000 });
+        });
+        if (!DRY) await step('The website shows the change', () => shows(site, change));
+        await step('Web address opens', async () => {
+            await page.getByRole('button', { name: 'Web address' }).click();
+            await page.getByLabel('Your domain').waitFor();
+        });
+    } catch (error) {
+        await page?.screenshot({ path: 'nightly.png' }).catch(() => {});
+        throw error;
+    } finally {
+        await context.close();
+        // GitHub may still be copying. Only ever this one
+        if (isMade && !DRY)
+            await step(`Removes ${repo}`, async () => {
+                const { status } = await api(`/repos/${repo}`, 'DELETE');
+                assert.ok(status === 204 || status === 404, `GitHub answered ${status}`);
+            });
+    }
+})().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});
+
+/** a new version takes a moment to reach every server */
+async function shows(site, text) {
+    for (let tries = 0; tries < 24; tries++) {
+        const answer = await fetch(`${site}?${Date.now()}`).catch(() => undefined);
+        if (answer?.ok && (await answer.text()).includes(text)) return;
+        await new Promise((done) => setTimeout(done, 10_000));
+    }
+    throw new Error(`${site} doesn't show "${text}"`);
+}
+
+async function pretend(context) {
+    const { FakeGitHub, readFolder } = await import('./fake-github.js');
+    const github = new FakeGitHub(readFolder(path.join(__dirname, '../../../template')));
+    github.builds = [{ run: { id: 9, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
+    await context.route('https://api.github.com/**', (route) => {
+        const request = route.request();
+        const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
+        if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers });
+        // every build is a new one
+        if (request.url().endsWith('/dispatches')) github.builds[0].run.id++;
+        const { status, json } = github.answer(request.method(), request.url(), request.postDataJSON());
+        return route.fulfill({ status, json, headers });
+    });
+}

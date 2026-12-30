@@ -1,0 +1,48 @@
+# Makes a real website with the extension every night, and removes it again.
+# Finds out when GitHub changes something the extension depends on.
+name: Nightly
+
+on:
+    schedule:
+        - cron: '23 8 * * *'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+concurrency: nightly
+
+jobs:
+    real:
+        runs-on: ubuntu-latest
+        timeout-minutes: 30
+        env:
+            TEST_ACCOUNT_TOKEN: ${{ secrets.TEST_ACCOUNT_TOKEN }}
+        steps:
+            - name: Look for the test account
+              id: account
+              run: |
+                  if [ -n "$TEST_ACCOUNT_TOKEN" ]; then echo "found=true" >> "$GITHUB_OUTPUT"
+                  else echo "::warning::There is no TEST_ACCOUNT_TOKEN secret yet, so nothing was tested."; fi
+            - uses: actions/checkout@v7
+              if: steps.account.outputs.found
+            - uses: actions/setup-node@v7
+              if: steps.account.outputs.found
+              with:
+                  node-version: '24'
+            - if: steps.account.outputs.found
+              env:
+                  TEST_ACCOUNT_TOKEN: ''
+              run: |
+                  npm ci
+                  npm install --no-save playwright@1.63.0
+                  npx playwright install --with-deps --no-shell chromium
+                  npm run build
+            - if: steps.account.outputs.found
+              run: node packages/extension/test/real.cjs
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: nightly
+                  path: nightly.png
+                  if-no-files-found: ignore
