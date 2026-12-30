@@ -69,8 +69,10 @@ async function step(words, action) {
         await step('It turns on Pages and publishes', async () => {
             const live = page.getByRole('heading', { name: 'Your website is online' });
             const refused = page.getByRole('heading', { name: 'One step on GitHub' });
-            await live.or(refused).first().waitFor({ timeout: 6 * 60_000 });
+            const stuck = page.getByRole('heading', { name: /couldn't be built|took over|isn't turned on|Your change is saved/ });
+            await live.or(refused).or(stuck).or(page.getByRole('alert')).first().waitFor({ timeout: 6 * 60_000 });
             assert.equal(await refused.count(), 0, 'GitHub refused to turn on Pages');
+            assert.equal(await live.count(), 1, await page.locator('main').innerText());
         });
         const site = await page.getByRole('link', { name: 'See the website' }).getAttribute('href');
         if (!DRY) await step(`${site} shows the name`, () => shows(site, title));

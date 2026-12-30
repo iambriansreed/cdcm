@@ -127,10 +127,14 @@ export class GitHub {
         };
     }
 
+    /** the newest commit on the published branch */
+    async head({ owner, name, branch }: Pick<Repo, 'owner' | 'name' | 'branch'>): Promise<string> {
+        return (await this.#call<{ object: { sha: string } }>(`/repos/${owner}/${name}/git/ref/heads/${encodePath(branch)}`)).object.sha;
+    }
+
     async snapshot({ owner, name, branch }: Repo): Promise<Snapshot> {
         const at = `/repos/${owner}/${name}/git`;
-        const ref = await this.#call<{ object: { sha: string } }>(`${at}/ref/heads/${encodePath(branch)}`);
-        const commit = ref.object.sha;
+        const commit = await this.head({ owner, name, branch });
         type Tree = { sha: string; truncated: boolean; tree: { path: string; type: string; sha: string; mode: string }[] };
         const tree = await this.#call<Tree>(`${at}/trees/${commit}?recursive=1`);
         if (tree.truncated) throw new GitHubError('This repo has too many files to edit here.', 0);

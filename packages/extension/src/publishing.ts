@@ -23,16 +23,19 @@ const isPublisher = ({ name, path }: { name: string; path: string }) => PUBLISHE
 
 /** `after` is the last build from before, when the same commit is built again */
 export async function progressOf(github: GitHub, repo: Repo, commit: string, after = 0): Promise<Progress> {
-    const runs = (await github.runs(repo, commit)).filter(({ id }) => id > after);
+    const all = await github.runs(repo, commit);
+    const runs = all.filter(({ id }) => id > after);
     // a repo can do more than publish, such as run tests
-    const run = runs.find(isPublisher) ?? runs[0];
+    let run = runs.find((run) => isPublisher(run) && run.conclusion !== 'cancelled') ?? runs.find(isPublisher) ?? runs[0];
+    // GitHub drops a build when it gets another one for the same change, which happens in a new repo. Follow that one
+    if (run?.conclusion === 'cancelled') run = all.find((run) => isPublisher(run) && run.conclusion !== 'cancelled') ?? run;
     if (!run) return { stage: 'waiting' };
 
     const at = { run: run.html_url };
     const upload = await github.upload(repo, commit);
     if (upload?.state === 'success' || upload?.state === 'inactive') return { ...at, stage: 'live', ...(upload.site && { site: upload.site }) };
     if (run.status !== 'completed') return { ...at, stage: upload ? 'uploading' : 'building' };
-    if (run.conclusion === 'cancelled') return { ...at, stage: 'replaced' };
+    if (run.conclusion === 'cancelled') return { ...at, stage: (await github.head(repo)) === commit ? 'waiting' : 'replaced' };
     if (run.conclusion !== 'success') return { ...at, stage: 'failed' };
     // the build says it's done a moment before the website does
     return { ...at, stage: upload ? 'uploading' : 'off' };
