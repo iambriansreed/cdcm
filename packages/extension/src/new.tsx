@@ -25,6 +25,12 @@ type State =
     /** they're copying the template on GitHub */
     | 'refused';
 
+/** GitHub may not list this one, so the form does it from now on */
+async function remember(organization: string) {
+    const { organizations = [] } = (await chrome.storage.local.get('organizations')) as { organizations?: string[] };
+    await chrome.storage.local.set({ organizations: [...new Set([...organizations, organization])] });
+}
+
 /** a moment, or until they come back to this tab */
 const pause = (ms: number, signal: AbortSignal) =>
     new Promise<void>((resolve) => {
@@ -68,7 +74,10 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
             const { login } = await github.user();
             setMe(login);
             setChoice(login);
-            setOrganizations(await github.organizations(login).catch(() => []));
+            const { organizations: used = [] } = (await chrome.storage.local.get('organizations')) as { organizations?: string[] };
+            const found = await github.organizations(login);
+            const names = new Set(found.map((name) => name.toLowerCase()));
+            setOrganizations([...found, ...used.filter((name) => !names.has(name.toLowerCase()) && name.toLowerCase() !== login.toLowerCase())]);
         })().catch(fail);
         return () => stop.current.abort();
     }, []);
@@ -163,6 +172,7 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
             carryOn();
             if (!made) throw new Error(`GitHub is still copying the files. Open ${owner}/${name} on GitHub in a minute, and press the button there.`);
             await withAccess(signal, () => giveName(github, made.repo, made.snapshot, title.trim()));
+            if (choice === FRESH || choice === OTHER) await remember(owner);
             if (!signal.aborted) location.replace(`${addressOf({ repo: `${owner}/${name}`, path: '' })}&new=1`);
         } catch (problem) {
             if (signal.aborted) return;
@@ -222,13 +232,14 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
                     }}>
                         <option value={me}>{me} (you)</option>
                         {organizations.map((login) => <option key={login} value={login}>{login}</option>)}
-                        <option value={OTHER}>Another organization you're in</option>
+                        <option value={OTHER}>An organization that isn't listed</option>
                         <option value={FRESH}>A new organization</option>
                     </select>
                     {choice === OTHER && (
                         <div class="other">
                             <label class="label" for="new-other">The organization's name on GitHub</label>
                             <input id="new-other" type="text" value={other} disabled={busy} required pattern="[A-Za-z0-9\-]+" onInput={(event) => setOther(event.currentTarget.value)} />
+                            <p class="help">GitHub hides an organization from this list when your membership is private and it has no public repos yet.</p>
                         </div>
                     )}
                     {isFresh && (

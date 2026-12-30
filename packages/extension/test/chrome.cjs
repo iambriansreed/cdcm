@@ -367,7 +367,8 @@ async function make() {
         await editor.getByLabel("What's it called?").fill('Dead Good Design');
         await editor.getByText('guest.github.io/dead-good-design/').waitFor();
         await shot(editor, 'new-website');
-        await editor.getByLabel('Who does it belong to?').selectOption({ label: "Another organization you're in" });
+        assert.deepEqual(await editor.getByLabel('Who does it belong to?').getByRole('option').allInnerTexts(), ['guest (you)', 'acme', 'studio-loom', "An organization that isn't listed", 'A new organization']);
+        await editor.getByLabel('Who does it belong to?').selectOption({ label: "An organization that isn't listed" });
         await editor.getByLabel("The organization's name").fill('acme-2');
         await shot(editor, 'new-website-org');
         await editor.getByRole('radio', { name: 'acme-2.github.io An' }).check();

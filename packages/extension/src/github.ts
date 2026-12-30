@@ -95,10 +95,18 @@ export class GitHub {
         }
     }
 
-    /** the organizations somebody shows on their profile. The others need more access than the app asks for */
+    /**
+     * the organizations somebody shows on their profile, and the ones with public repos they work on.
+     * A private membership without either needs more access than the app asks for
+     */
     async organizations(login: string): Promise<string[]> {
-        const answer = await this.#call<{ login: string }[]>(`/users/${login}/orgs`);
-        return answer.map(({ login }) => login);
+        type Owned = { owner: { login: string; type: string } };
+        const [shown, repos] = await Promise.all([
+            this.#call<{ login: string }[]>(`/users/${login}/orgs?per_page=100`).catch(() => []),
+            this.#call<Owned[]>('/user/repos?affiliation=organization_member&sort=pushed&per_page=100').catch(() => []),
+        ]);
+        const names = [...shown.map(({ login }) => login), ...repos.filter(({ owner }) => owner.type === 'Organization').map(({ owner }) => owner.login)];
+        return [...new Set(names)].sort((a, b) => a.localeCompare(b));
     }
 
     /** a new public repo with the template's files */

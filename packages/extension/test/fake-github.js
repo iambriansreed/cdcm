@@ -94,6 +94,7 @@ export class FakeGitHub {
 
         if (pathname === '/user') return ok({ login: this.user, avatar_url: '' });
         if (pathname === `/users/${this.user}/orgs`) return ok(this.organizations.map((login) => ({ login })));
+        if (pathname === '/user/repos') return ok([{ owner: { login: this.user, type: 'User' } }, ...['acme', 'studio-loom'].map((login) => ({ owner: { login, type: 'Organization' } }))]);
         if (/^\/users\/[^/]+$/.test(pathname)) return this.organizations.includes(pathname.slice(7)) ? ok({ type: 'Organization' }) : fail(404, 'Not Found');
         if (pathname.endsWith('/generate') && this.closed.has(body.owner))
             return fail(403, `Although you appear to have the correct authorization credentials, the \`${body.owner}\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.`);
