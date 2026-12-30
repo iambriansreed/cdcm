@@ -38,6 +38,9 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
         }
         if (request.method() === 'HEAD') return route.fulfill({ status: /^\/(owner\/site|iambriansreed\/cdcm-template)\/blob\/HEAD\/_data\/site.json$/.test(url.pathname) ? 200 : 404 });
         if (url.pathname === '/login/device') return route.fulfill({ contentType: 'text/html', body: CODE_PAGE });
+        if (url.pathname.startsWith('/settings/connections/applications/')) return route.fulfill({ contentType: 'text/html', body: ACCESS_PAGE });
+        if (url.pathname.endsWith('/settings/pages')) return route.fulfill({ contentType: 'text/html', body: SETTINGS_PAGE });
+        if (url.pathname === '/account/organizations/new') return route.fulfill({ contentType: 'text/html', body: ORGANIZATION_PAGE });
         // GitHub's own rules about what a page may show, which the editor has to live with
         const headers = { 'content-security-policy': "default-src 'none'; frame-src viewscreen.githubusercontent.com; style-src 'unsafe-inline'" };
         return route.fulfill({ contentType: 'text/html', headers, body: `<!doctype html><title>GitHub</title><body style="font-family:sans-serif;padding:40px"><h1>${url.pathname}</h1><a href="/owner/site/tree/main/people">people</a>` });
@@ -63,6 +66,18 @@ const CODE_PAGE = `<!doctype html><title>Device Activation</title><body style="f
         const letters = event.clipboardData.getData('text').replace('-', '');
         document.querySelectorAll('input').forEach((input, i) => (input.value = letters[i]));
     })</script>`;
+
+// the parts of GitHub's own pages that the editor points at
+const PAGE = (title, body) => `<!doctype html><title>${title}</title><style>body { font-family: sans-serif; margin: 0 } main { width: 500px; margin: 100px auto } input:not([type=radio], [type=checkbox]) { width: 100%; height: 32px; box-sizing: border-box }</style><main><h1>${title}</h1>${body}</main>`;
+const ORGANIZATION_PAGE = PAGE('Set up your organization', `<form onsubmit="return false"><p><label for="a">Organization name *</label><input id="a" required></p>
+    <p><label for="b">Contact email *</label><input id="b" type="email" required></p>
+    <p><label><input type="radio" name="terms_of_service_type"> My personal account</label></p><p><label><input type="radio" name="terms_of_service_type"> A business or institution</label></p>
+    <p><label><input type="checkbox" name="agreed_to_terms"> I hereby accept the Terms of Service</label></p><button>Next</button></form>`);
+const ACCESS_PAGE = PAGE('CDCM', `<h2>Organization access</h2><form action="/orgs/acme/policies/applications/1/set_state" onsubmit="return false">acme <button>Grant</button></form><br>
+    <form action="/orgs/Dead-Good-Design/policies/applications/1/set_state" onsubmit="return false">dead-good-design <button hidden>Revoke</button><button>Grant</button></form>`);
+const SETTINGS_PAGE = PAGE('GitHub Pages', `<form action="/owner/site/settings/pages/build_type"><b>Source</b><br><button type="button" aria-haspopup="true" popovertarget="menu">Deploy from a branch</button>
+    <div id="menu" popover style="width:260px;margin:0;inset:auto;left:420px;top:240px"><button type="button" role="menuitemradio" onclick="document.querySelector('[aria-haspopup]').textContent='GitHub Actions';this.parentElement.hidePopover()">GitHub Actions</button></div></form>
+    <form action="/owner/site/settings/pages/cname" onsubmit="return false"><h2>Custom domain</h2><input name="cname" style="width:180px"><button type="submit">Save</button></form>`);
 
 const newTab = async (context, action) => (await Promise.all([context.waitForEvent('page'), action()]))[0];
 /** the button is in a closed box, so it's pressed by its place */
@@ -316,7 +331,14 @@ async function setup() {
         if (!allowsPages) {
             await editor.getByRole('heading', { name: 'One step on GitHub' }).waitFor();
             await shot(editor, 'refused');
-            github.hasPages = true; // in GitHub's settings
+            const tab = await onGitHub(context, () => editor.getByRole('button', { name: 'Open the settings' }).click());
+            await points(tab, tab.getByRole('button', { name: 'Deploy from a branch' }));
+            await shot(tab, 'guide-source');
+            await tab.getByRole('button', { name: 'Deploy from a branch' }).click();
+            await points(tab, tab.getByRole('menuitemradio', { name: 'GitHub Actions' }));
+            await shot(tab, 'guide-actions');
+            await tab.getByRole('menuitemradio', { name: 'GitHub Actions' }).click();
+            github.hasPages = true;
         }
         await editor.locator('.now', { hasText: 'Building' }).waitFor();
         github.builds = [{ run: { id: 2, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
@@ -343,7 +365,7 @@ async function make() {
         await editor.getByLabel("What's it called?").fill('Dead Good Design');
         await editor.getByText('guest.github.io/dead-good-design/').waitFor();
         await shot(editor, 'new-website');
-        await editor.getByLabel('Who does it belong to?').selectOption({ label: 'Another organization' });
+        await editor.getByLabel('Who does it belong to?').selectOption({ label: "Another organization you're in" });
         await editor.getByLabel("The organization's name").fill('acme-2');
         await shot(editor, 'new-website-org');
         await editor.getByRole('radio', { name: 'acme-2.github.io An' }).check();
@@ -364,6 +386,125 @@ async function make() {
     }
 }
 
+/** a tab for one of GitHub's pages. Playwright only answers for it from the second visit */
+async function onGitHub(context, action) {
+    const tab = await newTab(context, action);
+    await tab.waitForURL(/github\.com/, { waitUntil: 'commit' }).catch(() => {});
+    // the real GitHub may have answered the first one, and asked to sign in
+    await tab.goto(new URL(tab.url()).searchParams.get('return_to') ?? tab.url());
+    await tab.waitForTimeout(700);
+    return tab;
+}
+
+/** the extension points at this. Its own things are closed to the page, so look at where the layer is drawn */
+async function points(tab, locator, why = '') {
+    const at = await locator.boundingBox();
+    let ring;
+    for (let tries = 0; tries < 12; tries++) {
+        const session = await tab.context().newCDPSession(tab);
+        const { root } = await session.send('DOM.getDocument', { depth: -1, pierce: true });
+        const find = (node) => (node.attributes?.includes('ring') ? node : [...(node.children ?? []), ...(node.shadowRoots ?? [])].reduce((found, child) => found ?? find(child), undefined));
+        const node = find(root);
+        const model = node && (await session.send('DOM.getBoxModel', { nodeId: node.nodeId }).catch(() => undefined))?.model;
+        await session.detach();
+        ring = model && { x: model.border[0] + 4, y: model.border[1] + 4 };
+        if (ring && Math.abs(ring.x - at.x) < 2 && Math.abs(ring.y - at.y) < 2) return;
+        await tab.waitForTimeout(150);
+    }
+    assert.fail(`it points at ${JSON.stringify(ring)} instead of ${JSON.stringify(at)} ${why}`);
+}
+
+/** a domain of their own */
+async function domain() {
+    for (const allowsPages of [true, false]) {
+        const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+        github.allowsPages = allowsPages;
+        await page.goto('https://github.com/owner/site');
+        await page.waitForTimeout(1000);
+        const editor = await newTab(context, () => pressButton(page));
+        await editor.getByRole('button', { name: 'Web address' }).click();
+        await editor.getByLabel('Your domain').fill('not a domain');
+        await editor.getByText('A domain looks like').waitFor();
+        await editor.getByLabel('Your domain').fill('https://dead-good.design/');
+        await shot(editor, 'domain');
+        await editor.getByRole('button', { name: 'Use dead-good.design' }).click();
+        if (!allowsPages) {
+            await editor.getByRole('heading', { name: 'One step on GitHub' }).waitFor();
+            const tab = await onGitHub(context, () => editor.getByRole('button', { name: 'Open the settings' }).click());
+            assert.equal(await tab.locator('[name=cname]').inputValue(), 'dead-good.design');
+            await points(tab, tab.getByRole('button', { name: 'Save' }));
+            github.domain = 'dead-good.design';
+        }
+        await editor.getByRole('heading', { name: 'Add these records' }).waitFor();
+        assert.equal(await editor.getByRole('row').count(), 6);
+        await shot(editor, 'domain-records');
+        assert.ok(github.calls.some((call) => call.endsWith('/dispatches')), 'built for the new address');
+        Object.assign(github, { leadsHere: true, certificate: 'approved' });
+        await editor.getByRole('button', { name: 'Pages' }).first().click();
+        await editor.getByRole('button', { name: 'Web address' }).click();
+        if (allowsPages) {
+            await editor.getByText('All done.').waitFor();
+            await shot(editor, 'domain-ready');
+            await editor.getByRole('button', { name: 'Stop using this domain' }).click();
+            await editor.getByRole('button', { name: 'Stop using it' }).click();
+            await editor.getByLabel('Your domain').waitFor();
+            assert.equal(github.domain, null);
+        }
+        assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+        await context.close();
+    }
+}
+
+/** a website in an organization that doesn't exist yet */
+async function organization() {
+    const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+    await page.goto('https://github.com/iambriansreed/cdcm-template');
+    await page.waitForTimeout(1000);
+    const editor = await newTab(context, () => pressButton(page));
+    await editor.getByLabel("What's it called?").fill('Acme');
+    await editor.getByLabel('Who does it belong to?').selectOption({ label: 'A new organization' });
+    await editor.getByLabel('A name for the organization').fill('acme');
+    await editor.getByText('Somebody already uses this name').waitFor();
+    await editor.getByLabel("What's it called?").fill('Dead Good Design');
+    await editor.getByLabel('A name for the organization').fill('dead-good-design');
+    await editor.getByText("It's free").waitFor();
+    assert.ok(await editor.getByRole('radio', { name: 'dead-good-design.github.io An' }).isChecked());
+    await shot(editor, 'new-organization');
+
+    const tab = await onGitHub(context, () => editor.getByRole('button', { name: 'Make it and put it online' }).click());
+    assert.equal(await tab.getByLabel('Organization name').inputValue(), 'dead-good-design');
+    await points(tab, tab.getByLabel('Contact email'));
+    await shot(tab, 'guide-email');
+    await tab.getByLabel('Contact email').fill('brian@example.com');
+    await tab.waitForTimeout(400);
+    await points(tab, tab.getByLabel('Contact email'), 'still typing');
+    await tab.keyboard.press('Tab');
+    await points(tab, tab.getByLabel('My personal account'));
+    await tab.getByLabel('My personal account').check();
+    await points(tab, tab.getByLabel('I hereby accept'));
+    await tab.getByLabel('I hereby accept').check();
+    await points(tab, tab.getByRole('button', { name: 'Next' }));
+    await shot(tab, 'guide-next');
+    await shot(editor, 'organization-waiting');
+
+    // GitHub keeps apps out of new organizations
+    github.closed.add('dead-good-design');
+    github.organizations.push('dead-good-design');
+    await editor.getByRole('heading', { name: 'Let CDCM into dead-good-design' }).waitFor();
+    await shot(editor, 'organization-grant');
+    const access = await onGitHub(context, () => editor.getByRole('button', { name: 'Open the access page' }).click());
+    await points(access, access.getByRole('button', { name: 'Grant' }).nth(1));
+    await shot(access, 'guide-grant');
+    github.closed.clear();
+    await editor.evaluate(() => void window.dispatchEvent(new Event('focus')));
+    await editor.locator('.now', { hasText: 'Building' }).waitFor();
+    github.builds = [{ run: { id: 2, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
+    await editor.getByRole('heading', { name: 'Your website is online' }).waitFor();
+    assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://dead-good-design.github.io');
+    assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
         const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
@@ -379,7 +520,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, setup, make, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

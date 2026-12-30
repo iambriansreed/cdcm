@@ -36,6 +36,8 @@ export type FileChange = { path: string; text?: string; base64?: string; remove?
 
 export type Saved = { kind: 'published'; url: string; commit: string } | { kind: 'suggested'; url: string };
 
+export type Website = { url: string; domain?: string; /** GitHub has a certificate for the domain */ isCertified: boolean; /** always https */ isSecure: boolean };
+
 export type Workflow = { id: number; name: string; path: string };
 export type Run = { id: number; name: string; path: string; status: string; conclusion: string | null; html_url: string };
 
@@ -82,6 +84,16 @@ export class GitHub {
     }
 
     user = () => this.#call<{ login: string; avatar_url: string }>('/user');
+
+    /** whose name this is on GitHub, if anybody's */
+    async account(name: string): Promise<'User' | 'Organization' | undefined> {
+        try {
+            return (await this.#call<{ type: 'User' | 'Organization' }>(`/users/${encodeURIComponent(name)}`)).type;
+        } catch (error) {
+            if (error instanceof GitHubError && error.status === 404) return;
+            throw error;
+        }
+    }
 
     /** the organizations somebody shows on their profile. The others need more access than the app asks for */
     async organizations(login: string): Promise<string[]> {
@@ -226,6 +238,29 @@ export class GitHub {
             if (!(error instanceof GitHubError) || error.status !== 409) throw error;
             await this.#call(at, 'PUT', { build_type: 'workflow' });
         }
+    }
+
+    /** where the website is */
+    async website({ owner, name }: Repo): Promise<Website> {
+        type Answer = { cname: string | null; html_url: string; https_enforced?: boolean; https_certificate?: { state: string } };
+        const pages = await this.#call<Answer>(`/repos/${owner}/${name}/pages`);
+        const isCertified = ['issued', 'uploaded', 'approved'].includes(pages.https_certificate?.state ?? '');
+        return { url: pages.html_url, ...(pages.cname && { domain: pages.cname }), isSecure: Boolean(pages.https_enforced), isCertified };
+    }
+
+    /** null goes back to the address on github.io */
+    async useDomain({ owner, name }: Repo, domain: string | null): Promise<void> {
+        await this.#call(`/repos/${owner}/${name}/pages`, 'PUT', { cname: domain });
+    }
+
+    async secure({ owner, name }: Repo): Promise<void> {
+        await this.#call(`/repos/${owner}/${name}/pages`, 'PUT', { https_enforced: true });
+    }
+
+    /** whether the domain leads to GitHub. undefined while GitHub is still looking */
+    async domainCheck({ owner, name }: Repo): Promise<boolean | undefined> {
+        const answer = await this.#call<{ domain?: { is_valid: boolean; is_served_by_pages?: boolean } } | undefined>(`/repos/${owner}/${name}/pages/health`);
+        return answer?.domain && answer.domain.is_valid && answer.domain.is_served_by_pages !== false;
     }
 
     async workflows({ owner, name }: Repo): Promise<Workflow[]> {

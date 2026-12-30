@@ -1,6 +1,7 @@
 // Runs on github.com. Puts an "Edit this website" button on repos that hold a
 // CDCM website. The editor opens in its own tab.
 import { showCode } from './code.ts';
+import { guide } from './guide.ts';
 import { isTemplate, isWebsite, placeOf, type Place } from './place.ts';
 import { closeTooltip, openTooltip } from './tooltip.ts';
 
@@ -50,6 +51,7 @@ async function look() {
     closeTooltip();
 
     if (url.pathname.startsWith('/login/device')) return showCode();
+    void guide();
     const place = placeOf(url);
     if (!place) return;
     // "Suggest a change" on the website leads here: offer the friendly editor

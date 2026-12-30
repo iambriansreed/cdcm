@@ -10,3 +10,10 @@ chrome.runtime.onMessage.addListener((message, _sender, answer) => {
     });
     return true;
 });
+
+// GitHub's pages ask what the editor waits for there
+chrome.runtime.onMessage.addListener((message, _sender, answer) => {
+    if (message !== 'guide') return;
+    void chrome.storage.session.get('guide').then(({ guide }) => answer(guide));
+    return true;
+});

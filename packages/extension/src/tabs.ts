@@ -42,3 +42,18 @@ export async function gitHubTab(id: number | undefined) {
     const tab = id === undefined ? undefined : await chrome.tabs.get(id).catch(() => undefined);
     return tab?.url?.startsWith('https://github.com/login/device') ? id : undefined;
 }
+
+/** something they have to do on GitHub's own pages. See guide.ts */
+export type Guide = { kind: 'organization' | 'grant' | 'copy' | 'pages' | 'domain'; owner: string; name?: string; domain?: string };
+
+export async function openGuide(guide: Guide, url: string) {
+    await chrome.storage.session.set({ guide });
+    const here = await chrome.tabs.getCurrent();
+    await chrome.tabs.create({ url, ...(here && { openerTabId: here.id, index: here.index + 1 }) });
+}
+export const endGuide = () => chrome.storage.session.remove('guide');
+
+export async function backToThisTab() {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
+}

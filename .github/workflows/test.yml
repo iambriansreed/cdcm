@@ -28,3 +28,29 @@ jobs:
                   folder: template
                   theme: ../themes/loom
                   base-path: /my-website
+
+    # clicks through the extension in a real browser, with a stand-in for GitHub
+    extension:
+        runs-on: ubuntu-latest
+        timeout-minutes: 10
+        strategy:
+            fail-fast: false
+            matrix:
+                part: [guest, visits, icon, owner, setup, make, organization, domain]
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+            - run: npm ci
+            - run: npm install --no-save playwright@1.63.0
+            - run: npx playwright install --with-deps --no-shell chromium
+            - run: npm run build
+            - run: node packages/extension/test/chrome.cjs shots
+              env:
+                  ONLY: ${{ matrix.part }}
+            - uses: actions/upload-artifact@v7
+              if: failure()
+              with:
+                  name: pictures-${{ matrix.part }}
+                  path: shots

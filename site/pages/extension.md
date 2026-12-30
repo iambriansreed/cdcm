@@ -49,6 +49,12 @@ Press the CDCM icon and choose **Make a new website**. You fill in a name and an
 
 If you made the repo yourself and it isn't online yet, the editor shows a **Put it online** button.
 
+A few things only work on GitHub's own pages, such as making an organization. There, the extension points at the next box or button, one at a time. It never presses anything for you.
+
+### Use your own domain
+
+Open **Web address** at the side of the editor. The extension does GitHub's part, and shows the records to copy to the registrar where you bought the domain.
+
 ## What it can see
 
 The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you say so. It can't see private repos.

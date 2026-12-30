@@ -29,6 +29,13 @@ export class FakeGitHub {
     /** GitHub lets the editor change settings */
     allowsPages = true;
     allowsCopy = true;
+    /** the website's domain, whether it leads to GitHub, and the certificate */
+    domain = null;
+    leadsHere = undefined;
+    certificate = undefined;
+    isSecure = false;
+    /** organizations that keep the app out */
+    closed = new Set();
     organizations = ['acme'];
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
@@ -87,6 +94,9 @@ export class FakeGitHub {
 
         if (pathname === '/user') return ok({ login: this.user, avatar_url: '' });
         if (pathname === `/users/${this.user}/orgs`) return ok(this.organizations.map((login) => ({ login })));
+        if (/^\/users\/[^/]+$/.test(pathname)) return this.organizations.includes(pathname.slice(7)) ? ok({ type: 'Organization' }) : fail(404, 'Not Found');
+        if (pathname.endsWith('/generate') && this.closed.has(body.owner))
+            return fail(403, `Although you appear to have the correct authorization credentials, the \`${body.owner}\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.`);
         if (pathname.endsWith('/generate')) return this.allowsCopy ? (this.copy(body), ok({}, 201)) : fail(422, 'Could not clone');
         if (pathname === '/graphql') {
             const repository = {};
@@ -125,8 +135,16 @@ export class FakeGitHub {
         }
         if (rest === 'actions/workflows') return ok({ workflows: [{ id: 4, name: 'Test', path: '.github/workflows/test.yml' }, { id: 5, name: 'Publish website', path: '.github/workflows/publish.yml' }] });
         if (rest === 'actions/workflows/5/dispatches') return canPush ? ok({}) : fail(403, 'Must have admin rights');
+        if (rest === 'pages/health') return this.leadsHere === undefined ? ok({}, 202) : ok({ domain: { is_valid: this.leadsHere, is_served_by_pages: this.leadsHere } });
         if (rest === 'pages') {
-            if (!this.allowsPages) return fail(403, 'Resource not accessible');
+            if (!this.allowsPages && method !== 'GET') return fail(403, 'Resource not accessible');
+            if (method === 'GET')
+                return ok({ cname: this.domain, html_url: this.domain ? `http://${this.domain}/` : `https://${owner}.github.io/${name}/`, https_enforced: this.isSecure, ...(this.certificate && { https_certificate: { state: this.certificate } }) });
+            if (method === 'PUT') {
+                if ('cname' in body) this.domain = body.cname;
+                if ('https_enforced' in body) this.isSecure = body.https_enforced;
+                return ok({});
+            }
             if (method === 'POST' && this.hasPages) return fail(409, 'GitHub Pages is already enabled.');
             this.hasPages = true;
             return ok({}, 201);

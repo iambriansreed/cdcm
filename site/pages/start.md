@@ -17,7 +17,11 @@ A minute or two later the website is there, and the editor gives you the link. F
 
 - `your-name.github.io/my-conference/` works for as many websites as you like.
 - `your-name.github.io` is shorter. Each account gets one of these.
-- `org-name.github.io` is for a group, or for a website with a name of its own. [Create an organization](https://github.com/account/organizations/new) first, on the free plan. While you connect your account, GitHub asks which organizations the extension may use. Press **Grant** next to this one.
+- `org-name.github.io` is for a group, or for a website with a name of its own. Choose **A new organization** in the form. GitHub's own page for that opens, and the extension points at each box you have to fill in. It's free, and your website carries on by itself afterwards.
+
+### Use your own domain
+
+In the editor, open **Web address** and type your domain. The extension sets it up on GitHub, lists the records to add at the registrar where you bought it, and turns on the secure connection once the domain works. Visitors can't reach the website until you've added those records.
 
 ### Without the extension
 

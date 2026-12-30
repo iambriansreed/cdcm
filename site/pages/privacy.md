@@ -10,9 +10,10 @@ The extension has no server, no analytics and no ads. Nothing it handles is sent
 ## What the extension uses
 
 - **Your GitHub sign-in.** When you connect your account, GitHub gives the extension a token. The extension uses it to open the website you're editing, to save your changes and, when you ask for it, to make a new website or put one online. It never sees your password.
-- **Your GitHub account name.** When you suggest a change to somebody else's website, GitHub tells the extension the name of the account that holds your copy of it. When you make a new website, the extension asks GitHub for your account name and the organizations on your public profile, so you can choose where the website goes.
+- **Your GitHub account name.** When you suggest a change to somebody else's website, GitHub tells the extension the name of the account that holds your copy of it. When you make a new website, the extension asks GitHub for your account name and the organizations on your public profile, so you can choose where the website goes. If you want a new organization, it asks GitHub whether the name you type is free.
+- **Your domain.** If you give your website a domain of its own, the extension sends it to GitHub and asks GitHub if it works yet.
 - **The content you edit.** The extension reads the files of the website you open, and keeps the text and pictures you change until you send them.
-- **The address of the GitHub page you're on.** On github.com, the extension looks at the address to work out which repo you're viewing, then asks GitHub if that repo holds a CDCM website. That's how it knows when to offer to edit. It keeps no history of the pages you visit, and it doesn't run on other websites.
+- **The address of the GitHub page you're on.** On github.com, the extension looks at the address to work out which repo you're viewing, then asks GitHub if that repo holds a CDCM website. That's how it knows when to offer to edit. While you set up a website, it also points at the boxes to fill in on GitHub's settings pages, and fills in the name or domain you chose. It doesn't keep or send what you type there. It keeps no history of the pages you visit, and it doesn't run on other websites.
 
 ## Where it's kept
 

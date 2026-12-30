@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
 import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
+import { AddressPage } from './address.tsx';
 import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
 import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
-import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
+import { addressOf, backToThisTab, endGuide, forgetCode, gitHubTab, openEditor, openGitHub, openGuide } from './tabs.ts';
 import type { Values } from './write.ts';
 
 const params = new URLSearchParams(location.search);
@@ -234,7 +235,8 @@ type Place =
     | { at: 'data'; path: string }
     | { at: 'save' }
     | { at: 'publishing' }
-    | { at: 'online' };
+    | { at: 'online' }
+    | { at: 'address' };
 
 function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
@@ -340,6 +342,12 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                         {dataName(file)}
                     </button>
                 ))}
+                {model.repo.canManage && model.repo.isOnline && (
+                    <>
+                        <hr />
+                        <button type="button" aria-current={place.at === 'address'} onClick={() => void go({ at: 'address' })}>Web address</button>
+                    </>
+                )}
                 <span class="space" />
                 <button type="button" class="quiet" onClick={() => void flush().then(onSignOut)}>Sign out</button>
             </nav>
@@ -369,10 +377,12 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                         }}
                     />
                 )}
+                {place.at === 'address' && <AddressPage model={model} onBuild={(start) => publishing.start({ ...start, url: `https://github.com/${repoName}/actions` })} />}
                 {place.at === 'publishing' && publishing.now && (
                     <PublishingPage
                         model={model}
                         onTurnOn={() => void go({ at: 'online' })}
+                        onAddress={() => void go({ at: 'address' })}
                         now={publishing.now}
                         onDone={() => {
                             // once they've seen how it ended, the header can let go of it
@@ -442,7 +452,7 @@ const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = 
     unknown: ['Your change is saved', 'This takes longer than it should. GitHub can tell you how far it is.'],
 };
 
-function PublishingPage({ model, now, onDone, onTurnOn }: { model: Model; now: Publishing; onDone: () => void; onTurnOn: () => void }) {
+function PublishingPage({ model, now, onDone, onTurnOn, onAddress }: { model: Model; now: Publishing; onDone: () => void; onTurnOn: () => void; onAddress: () => void }) {
     const { stage, run, site } = now.progress;
     const top = useRef<HTMLHeadingElement>(null);
     useEffect(() => top.current?.focus(), []);
@@ -472,6 +482,7 @@ function PublishingPage({ model, now, onDone, onTurnOn }: { model: Model; now: P
                 {stage === 'off' && repo.canManage && <button type="button" class="primary" onClick={onTurnOn}>Put it online</button>}
                 {stage === 'live' && <a class="button primary" href={site ?? `https://${addressOfSite(repo)}`} target="_blank" rel="noopener">See the website</a>}
                 <button type="button" onClick={onDone}>Keep editing</button>
+                {stage === 'live' && now.isFirst && repo.canManage && <button type="button" onClick={onAddress}>Use your own domain</button>}
                 <a href={run ?? now.url} target="_blank" rel="noopener">See it on GitHub</a>
             </div>
         </div>
@@ -511,20 +522,24 @@ function OnlinePage({ model, onStart }: { model: Model; onStart: (start: { commi
             const now = await github.repo(repo.owner, repo.name).catch(() => undefined);
             if (!now?.isOnline) return;
             clearInterval(timer);
+            void backToThisTab().catch(() => {});
             void build();
         }, 3000);
-        return () => clearInterval(timer);
+        return () => {
+            clearInterval(timer);
+            void endGuide();
+        };
     }, [refused]);
 
     if (refused)
         return (
             <div class="done">
                 <h1 ref={top} tabIndex={-1}>One step on GitHub</h1>
-                <p>GitHub wants you to turn this on yourself. Open the settings, find <strong>Source</strong> under <strong>Build and deployment</strong>, and choose <strong>GitHub Actions</strong>.</p>
+                <p>GitHub wants you to turn this on yourself. It takes two clicks, and CDCM points at both of them: the menu under <strong>Source</strong>, and <strong>GitHub Actions</strong> in it.</p>
                 <p role="status">Then come back here. The rest goes by itself.</p>
                 {error && <Mistake error={error} />}
                 <div class="row">
-                    <a class="button primary" href={`https://github.com/${repo.owner}/${repo.name}/settings/pages`} target="_blank" rel="noopener">Open the settings</a>
+                    <button type="button" class="primary" onClick={() => void openGuide({ kind: 'pages', owner: repo.owner, name: repo.name }, `https://github.com/${repo.owner}/${repo.name}/settings/pages`)}>Open the settings</button>
                     <button type="button" onClick={() => void build()}>I've done it</button>
                 </div>
             </div>

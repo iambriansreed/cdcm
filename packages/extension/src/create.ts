@@ -18,6 +18,13 @@ export const repoNameOf = (title: string) =>
         .replace(/^[-.]+|[-.]+$/g, '')
         .slice(0, 100);
 
+/** a name for an organization, which GitHub is stricter about */
+export const organizationNameOf = (title: string) =>
+    repoNameOf(title)
+        .replace(/[^a-z0-9]+/g, '-')
+        .slice(0, 39)
+        .replace(/^-+|-+$/g, '');
+
 /** the repo that gets the short address. An account has one */
 export const homeOf = (owner: string) => `${owner.toLowerCase()}.github.io`;
 

@@ -183,6 +183,7 @@ html:has(.popup-page) { height: auto; }
 .new .check small { display: block; font-size: .875rem; color: var(--muted); }
 .new .other { margin-top: 1rem; }
 .new .other .help { margin: .5rem 0 0; }
+.new .after { margin-top: 1.5rem; }
 .new a.button { display: inline-block; margin-top: .5rem; }
 
 /* after publishing */
@@ -202,6 +203,17 @@ a.button { background: var(--ins); color: var(--on-button); border-radius: var(-
 .state { display: inline-flex; align-items: center; gap: .5rem; border-color: transparent; color: var(--ins); }
 .state.bad { background: none; border-color: transparent; color: var(--del); }
 .state .busy { width: 1rem; height: 1rem; }
+
+/* the address of the website */
+.address h1 { margin-bottom: .75rem; outline: none; }
+.address h2 { margin-top: 2rem; }
+.address form .help { margin: .5rem 0 1rem; }
+.records { border-collapse: collapse; width: 100%; margin-bottom: 1rem; }
+.records th { text-align: left; font-size: .875rem; color: var(--muted); font-weight: 500; padding: .35rem .5rem; }
+.records td { border-top: 1px solid var(--line); padding: .15rem .5rem; }
+.records tr:last-child td { border-bottom: 1px solid var(--line); }
+.copy { border-color: transparent; padding: .45rem .5rem; margin-left: -.5rem; display: inline-flex; gap: .75rem; align-items: baseline; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
+.copy .what { color: var(--ins); font-size: .875rem; font-weight: 600; }
 
 @media (max-width: 720px) {
     .app { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
