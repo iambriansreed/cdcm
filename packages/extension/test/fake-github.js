@@ -23,6 +23,8 @@ export class FakeGitHub {
     repos = new Map();
     pulls = [];
     calls = [];
+    /** what GitHub says about a build, one answer after the other. The last one stays */
+    builds = [{}];
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
         this.user = user;
@@ -102,6 +104,14 @@ export class FakeGitHub {
             this.pulls.push(body);
             return ok({ html_url: `https://github.com/${repo}/pull/${this.pulls.length}` }, 201);
         }
+        if (rest === 'actions/runs') {
+            const { run } = this.builds.length > 1 ? this.builds.shift() : this.builds[0];
+            const tests = { name: 'Test', path: '.github/workflows/test.yml', status: 'completed', conclusion: 'success', html_url: 'https://github.com/tests' };
+            const publish = { name: 'Publish website', path: '.github/workflows/publish.yml', html_url: `https://github.com/${repo}/actions/runs/1` };
+            return ok({ workflow_runs: run ? [tests, { ...publish, conclusion: null, ...run }] : [] });
+        }
+        if (rest === 'deployments') return ok(this.builds[0].upload ? [{ id: 7 }] : []);
+        if (rest === 'deployments/7/statuses') return ok([{ environment_url: '', ...this.builds[0].upload }]);
         if (method === 'GET' && rest.startsWith('git/ref/heads/')) {
             const sha = refs.get(rest.slice(14));
             return sha ? ok({ object: { sha } }) : fail(404, 'Not Found');

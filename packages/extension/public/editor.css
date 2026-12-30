@@ -166,6 +166,24 @@ html:has(.popup-page) { height: auto; }
 .done h1 { outline: none; scroll-margin-top: 3rem; }
 .done h1, .done { margin-bottom: 1rem; }
 
+/* after publishing */
+.steps { list-style: none; margin: 1.25rem 0; padding: 0; display: grid; gap: .7rem; }
+.steps li { display: flex; align-items: center; gap: .7rem; }
+.steps .now { font-weight: 700; }
+.steps .later { color: var(--muted); }
+.tick, .dot, .busy { width: 1.25rem; height: 1.25rem; border-radius: 50%; flex: none; }
+.tick { background: var(--ins); color: var(--on-button); display: grid; place-items: center; font: 700 .8rem/1 system-ui, sans-serif; }
+.dot { border: 2px solid var(--line); }
+.busy { border: 2px solid var(--line); border-top-color: var(--ins); animation: turn .9s linear infinite; }
+@keyframes turn { to { rotate: 1turn; } }
+@media (prefers-reduced-motion: reduce) { .busy { animation-duration: 4s; } }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.done .row { gap: 1rem; flex-wrap: wrap; margin-top: 1.5rem; }
+a.button { background: var(--ins); color: var(--on-button); border-radius: var(--radius); padding: calc(.5rem + 1px) 1rem; font-weight: 600; text-decoration: none; }
+.state { display: inline-flex; align-items: center; gap: .5rem; border-color: transparent; color: var(--ins); }
+.state.bad { background: none; border-color: transparent; color: var(--del); }
+.state .busy { width: 1rem; height: 1rem; }
+
 @media (max-width: 720px) {
     .app { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
     nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: .4rem; }

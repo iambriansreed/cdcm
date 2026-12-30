@@ -6,6 +6,7 @@ import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
+import { follow, isOver, progressOf, type Progress } from './publishing.ts';
 import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
 import type { Values } from './write.ts';
 
@@ -223,7 +224,8 @@ type Place =
     | { at: 'list'; type: string }
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
-    | { at: 'save' };
+    | { at: 'save' }
+    | { at: 'publishing' };
 
 function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
@@ -246,6 +248,8 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     const refresh = () => setVersion((version) => version + 1);
     const waiting = useRef<{ timer: number; run: () => Promise<void> }>(null);
     const main = useRef<HTMLElement>(null);
+    const publishing = usePublishing(model);
+    const goHome = () => go({ at: 'list', type: typesOf(model)[0]?.name ?? '' });
 
     /** keep what was typed a moment after the last key, or right away when they leave */
     const flush = async () => {
@@ -276,11 +280,11 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     }, []);
 
     const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
-    const inFolder = place.at === 'save' ? '' : place.at === 'list' ? place.type : place.path;
+    const inFolder = place.at === 'save' || place.at === 'publishing' ? '' : place.at === 'list' ? place.type : place.path;
     const here = [model.folder, inFolder].filter(Boolean).join('/');
     // so reloading the tab leads to the same place
     useEffect(() => {
-        if (place.at === 'save') return;
+        if (place.at === 'save' || place.at === 'publishing') return;
         history.replaceState(null, '', addressOf({ repo: repoName, path: here }));
     }, [here]);
     useEffect(() => {
@@ -305,6 +309,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 <span class="mark" aria-hidden="true">+</span>
                 <strong>{String(title ?? model.repo.name)}</strong>
                 <span class="space" />
+                {publishing.now && place.at !== 'publishing' && <PublishingBadge now={publishing.now} onOpen={() => void go({ at: 'publishing' })} />}
                 <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
                     {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
                 </button>
@@ -336,8 +341,106 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 {place.at === 'list' && <List key={place.type} model={model} type={place.type} go={go} refresh={refresh} />}
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
-                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} />}
+                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={publishing.start} />}
+                {place.at === 'publishing' && publishing.now && (
+                    <PublishingPage
+                        now={publishing.now}
+                        onDone={() => {
+                            // once they've seen how it ended, the header can let go of it
+                            if (isOver(publishing.now!.progress)) publishing.forget();
+                            void goHome();
+                        }}
+                    />
+                )}
             </main>
+        </div>
+    );
+}
+
+// ---------- publishing ----------
+
+type Publishing = { commit: string; since: number; url: string; progress: Progress };
+
+/** follows the last change they published, also after the tab is loaded again */
+function usePublishing(model: Model) {
+    const key = `publishing ${repoName}`;
+    const [now, setNow] = useState<Publishing | undefined>(() => JSON.parse(sessionStorage.getItem(key) ?? 'null') ?? undefined);
+    useEffect(() => {
+        if (now) sessionStorage.setItem(key, JSON.stringify(now));
+        else sessionStorage.removeItem(key);
+    }, [now]);
+    useEffect(() => {
+        if (!now || isOver(now.progress)) return;
+        const control = new AbortController();
+        const show = (progress: Progress) => setNow((now) => now && { ...now, progress });
+        void follow(() => progressOf(model.github, model.repo, now.commit), show, control.signal, now.since);
+        return () => control.abort();
+    }, [now?.commit]);
+    return {
+        now,
+        start: (commit: string, url: string) => setNow({ commit, url, since: Date.now(), progress: { stage: 'waiting' } }),
+        forget: () => setNow(undefined),
+    };
+}
+
+const Busy = () => <span class="busy" aria-hidden="true" />;
+
+/** in the header, while they carry on with something else */
+function PublishingBadge({ now, onOpen }: { now: Publishing; onOpen: () => void }) {
+    const { stage } = now.progress;
+    const words = { live: 'Live', failed: 'Not published', replaced: 'Newer change', off: 'Not published', unknown: 'Published' }[stage as string] ?? 'Publishing';
+    return (
+        <button type="button" class={`state ${stage === 'failed' || stage === 'off' ? 'bad' : ''}`} onClick={onOpen}>
+            {!isOver(now.progress) && <Busy />}
+            {words}
+        </button>
+    );
+}
+
+const STEPS = [
+    ['waiting', 'Saved on GitHub'],
+    ['building', 'Building the website'],
+    ['uploading', 'Putting it online'],
+] as const;
+
+const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = {
+    live: ["It's live", 'Anybody who visits the website sees your change. If you still see the old version, reload the page.'],
+    failed: ["The website couldn't be built", "Your change is saved on GitHub, but the website still shows the old version. GitHub's page about the build says what went wrong."],
+    replaced: ['A newer change took over', 'Somebody published after you. Their version has your change in it too.'],
+    off: ["The website isn't turned on yet", 'Your change is saved and it builds. An owner has to turn on Pages in the settings of the repo before anybody can see it.'],
+    unknown: ['Your change is saved', 'This takes longer than it should. GitHub can tell you how far it is.'],
+};
+
+function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }) {
+    const { stage, run, site } = now.progress;
+    const top = useRef<HTMLHeadingElement>(null);
+    useEffect(() => top.current?.focus(), []);
+    const at = stage === 'live' ? STEPS.length : STEPS.findIndex(([name]) => name === stage);
+    const end = ENDS[stage];
+    return (
+        <div class="done">
+            <h1 ref={top} tabIndex={-1}>{end?.[0] ?? 'Publishing'}</h1>
+            {at >= 0 && (
+                <ol class="steps">
+                    {STEPS.map(([name, words], i) => {
+                        // the first step is done by the time they see this
+                        const state = i < at || i === 0 ? 'ready' : i === Math.max(at, 1) ? 'now' : 'later';
+                        return (
+                            <li key={name} class={state} aria-current={state === 'now' ? 'step' : undefined}>
+                                {state === 'ready' ? <span class="tick" aria-hidden="true">✓</span> : state === 'now' ? <Busy /> : <span class="dot" aria-hidden="true" />}
+                                {words}
+                                {state === 'ready' && <span class="hidden">, done</span>}
+                            </li>
+                        );
+                    })}
+                </ol>
+            )}
+            <p role="status">{end?.[1] ?? 'This usually takes about a minute. You can keep editing, and the top of the page tells you when it\'s live.'}</p>
+            <div class="row">
+                {stage === 'live' && site && <a class="button primary" href={site} target="_blank" rel="noopener">See the website</a>}
+                <button type="button" onClick={onDone}>Keep editing</button>
+                <a href={run ?? now.url} target="_blank" rel="noopener">See it on GitHub</a>
+            </div>
         </div>
     );
 }
@@ -486,7 +589,9 @@ function DataPage({ model, path, later, refresh }: PageProps) {
 
 // ---------- saving ----------
 
-function SavePage({ model, go, refresh, onSignOut }: { model: Model; go: Go; refresh: () => void; onSignOut: () => void }) {
+type SaveProps = { model: Model; go: Go; refresh: () => void; onSignOut: () => void; onPublish: (commit: string, url: string) => void };
+
+function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     const { edits, problems } = model;
     const suggested = useMemo(() => {
         const [first] = edits;
@@ -509,9 +614,11 @@ function SavePage({ model, go, refresh, onSignOut }: { model: Model; go: Go; ref
         setError('');
         try {
             const done = await model.save(how, message.trim() || suggested, note.trim());
-            setSaved(done);
+            if (done.kind === 'published') onPublish(done.commit, done.url);
+            else setSaved(done);
             // GitHub has it. Not being able to load it again is no reason to say it failed
             await model.reload().catch(() => {});
+            if (done.kind === 'published') await go({ at: 'publishing' });
         } catch (problem) {
             if (isSignOut(problem)) return onSignOut();
             setError((problem as Error).message);
@@ -529,12 +636,8 @@ function SavePage({ model, go, refresh, onSignOut }: { model: Model; go: Go; ref
     if (saved)
         return (
             <div class="done">
-                <h1 ref={top} tabIndex={-1}>{saved.kind === 'published' ? 'Published' : 'Sent'}</h1>
-                <p>
-                    {saved.kind === 'published'
-                        ? 'The website updates by itself in a minute or two.'
-                        : 'The owners of the website will look at your suggestion. GitHub tells you when they answer.'}
-                </p>
+                <h1 ref={top} tabIndex={-1}>Sent</h1>
+                <p>The owners of the website will look at your suggestion. GitHub tells you when they answer.</p>
                 <p><a href={saved.url} target="_blank" rel="noopener">See it on GitHub</a></p>
                 <button type="button" onClick={() => void go({ at: 'list', type: typesOf(model)[0]?.name ?? '' })}>Keep editing</button>
             </div>

@@ -274,7 +274,25 @@ async function owner() {
 
     await editor.getByRole('button', { name: 'Save 2 changes' }).click();
     await editor.getByRole('button', { name: 'Publish now' }).click();
-    await editor.getByRole('heading', { name: 'Published' }).waitFor();
+    await editor.getByRole('heading', { name: 'Publishing' }).waitFor();
+    const running = { status: 'in_progress' };
+    github.builds = [{ run: running }];
+    await editor.locator('.now', { hasText: 'Building' }).waitFor();
+    await shot(editor, 'publishing');
+    // they carry on, and even load the tab again
+    await editor.getByRole('button', { name: 'Keep editing' }).click();
+    github.builds = [{ run: running, upload: { state: 'in_progress' } }];
+    await editor.reload();
+    await editor.getByRole('button', { name: 'Publishing' }).waitFor();
+    await shot(editor, 'publishing-badge');
+    await editor.getByRole('button', { name: 'Publishing' }).click();
+    await editor.locator('.now', { hasText: 'Putting it online' }).waitFor();
+    github.builds = [{ run: { status: 'completed', conclusion: 'success' }, upload: { state: 'success', environment_url: 'https://demo.cdcm.iambrian.com/' } }];
+    await editor.getByRole('heading', { name: "It's live" }).waitFor();
+    assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://demo.cdcm.iambrian.com/');
+    await shot(editor, 'live');
+    await editor.getByRole('button', { name: 'Keep editing' }).click();
+    assert.equal(await editor.locator('.state').count(), 0);
     const files = github.files();
     assert.match(files['_data/schedule.json'], /"title": "Lunch", "start": "2027-06-03T13:00", "end": "2027-06-03T14:00", "room": "Courtyard"\}/);
     assert.match(files['talks/a-new-talk.md'], /- one\n- two \[Paul Rand\]\(\.\.\/people\/paul-rand\)/);

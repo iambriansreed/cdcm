@@ -23,7 +23,9 @@ export type Snapshot = { commit: string; tree: string; files: TreeFile[] };
 /** text, a picture as base64, or null to remove the file */
 export type FileChange = { path: string; text?: string; base64?: string; remove?: true };
 
-export type Saved = { kind: 'published' | 'suggested'; url: string };
+export type Saved = { kind: 'published'; url: string; commit: string } | { kind: 'suggested'; url: string };
+
+export type Run = { name: string; path: string; status: string; conclusion: string | null; html_url: string };
 
 const API = 'https://api.github.com';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -141,7 +143,7 @@ export class GitHub {
             sha: commit,
             force: false,
         });
-        return { kind: 'published', url: `https://github.com/${repo.owner}/${repo.name}/commit/${commit}` };
+        return { kind: 'published', url: `https://github.com/${repo.owner}/${repo.name}/commit/${commit}`, commit };
     }
 
     /** open a pull request, from a copy of the repo when it isn't theirs to change */
@@ -179,6 +181,21 @@ export class GitHub {
             maintainer_can_modify: from !== repo,
         });
         return { kind: 'suggested', url: pull.html_url };
+    }
+
+    /** what GitHub does because of a commit */
+    async runs({ owner, name }: Repo, commit: string): Promise<Run[]> {
+        const answer = await this.#call<{ workflow_runs: Run[] }>(`/repos/${owner}/${name}/actions/runs?head_sha=${commit}&event=push`);
+        return answer.workflow_runs;
+    }
+
+    /** how far a commit is on its way to GitHub Pages, once it's built */
+    async upload({ owner, name }: Repo, commit: string): Promise<{ state: string; site: string } | undefined> {
+        const at = `/repos/${owner}/${name}/deployments`;
+        const [upload] = await this.#call<{ id: number }[]>(`${at}?sha=${commit}&environment=github-pages`);
+        if (!upload) return;
+        const [last] = await this.#call<{ state: string; environment_url: string }[]>(`${at}/${upload.id}/statuses?per_page=1`);
+        return { state: last?.state ?? 'waiting', site: last?.environment_url ?? '' };
     }
 
     /** text and pictures together, in one commit */

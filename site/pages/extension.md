@@ -41,7 +41,7 @@ You can change several things and send them together. If something's missing, th
 
 ![Two changes ready to send as one suggestion](../assets/shots/editor-save.webp)
 
-If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead. Changes you haven't sent yet are kept in your browser.
+If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead, and the editor shows how far it is until your change is live. Changes you haven't sent yet are kept in your browser.
 
 ## What it can see
 
