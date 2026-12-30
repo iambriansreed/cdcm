@@ -81,6 +81,8 @@ const SETTINGS_PAGE = PAGE('GitHub Pages', `<form action="/owner/site/settings/p
     <form action="/owner/site/settings/pages/cname" onsubmit="return false"><h2>Custom domain</h2><input name="cname" style="width:180px"><button type="submit">Save</button></form>`);
 
 const newTab = async (context, action) => (await Promise.all([context.waitForEvent('page'), action()]))[0];
+/** a click that closes the tooltip. Chrome may never say it's done, because the page it was in is gone. What it does is checked instead */
+const lastClick = async (locator) => void locator.click().catch(() => {});
 /** the button is in a closed box, so it's pressed by its place */
 const pressButton = async (page) => {
     const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
@@ -183,12 +185,12 @@ async function visits() {
     const yes = tooltip.getByRole('button', { name: 'Edit this page' });
     await yes.waitFor();
     await shot(page, 'ask');
-    await tooltip.getByRole('button', { name: 'Close' }).click();
-    assert.equal(await page.locator('iframe').count(), 0);
+    await lastClick(tooltip.getByRole('button', { name: 'Close' }));
+    await page.locator('iframe').waitFor({ state: 'detached' });
     await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
     // nobody can press it before it shows, but Playwright tries
     await page.waitForFunction(() => document.querySelector('iframe[title="CDCM"]')?.parentElement.style.opacity === '1');
-    const editor = await newTab(context, () => yes.click());
+    const editor = await newTab(context, () => lastClick(yes));
     await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
     await editor.locator('#field-summary').fill('Half a thought');
     await editor.reload();
@@ -523,7 +525,7 @@ async function looks() {
         await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
         await tooltip.getByRole('button', { name: 'Edit this page' }).waitFor();
         await shot(page, `${name}-ask`);
-        const editor = await newTab(context, () => tooltip.getByRole('button', { name: 'Edit this page' }).click());
+        const editor = await newTab(context, () => lastClick(tooltip.getByRole('button', { name: 'Edit this page' })));
         await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
         await shot(editor, name);
         await context.close();
