@@ -96,6 +96,7 @@ edit:
 | `datetime` | `2026-12-31T14:15`, with an optional time zone |
 | `url` | A web address, or a path on the site such as `/about` |
 | `email` | An email address |
+| `color` | A color, such as `#0b7a33` |
 | `select` | One of `options` |
 | `reference` | The id or slug of an item in the content folder named by `to` |
 | `image` | A picture in the item's folder, with `file`. Without it, the path or address as text |
@@ -111,6 +112,7 @@ edit:
 | `max` | The most characters allowed |
 | `options` | For `select` |
 | `multiple` | Lets `select` and `reference` hold a list |
+| `ordered` | For a `select` with `multiple`: people can also change the order |
 | `to` | For `reference` |
 | `file` | The value is this file in the item's folder. For an image, leave off the extension to accept any type |
 | `fields` | For `list` and `group` |
@@ -187,6 +189,10 @@ A data file without an `.edit.yml` is loaded but not checked, apart from `site.j
 | `title` | The name of the site. Required |
 | `description` | A sentence about it, for search engines |
 | `url` | The address where it's published |
+
+### Design settings
+
+`_data/design.json` is a data file like any other. The extension shows it on its **Design** screen, to people who can publish. Layouts read it from `site.data.design`. If it has a `text` and a `background` color, the extension warns when the two are too close to read.
 
 ## Errors and warnings
 

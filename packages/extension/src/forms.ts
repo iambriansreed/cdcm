@@ -9,6 +9,12 @@ import type { Values } from './write.ts';
 const YAML = { schema: 'core' } as const;
 const HEADER = /^(\uFEFF?\s*---[ \t]*\r?\n)([\s\S]*?\r?\n)?(---[ \t]*(?:\r?\n|$))/;
 
+/** the settings at the top of a file with their `---` lines, and what comes after */
+export function splitHeader(text: string): [head: string, body: string] {
+    const head = text.match(HEADER)?.[0] ?? '';
+    return [head, text.slice(head.length)];
+}
+
 const isGroup = (value: unknown): value is Values => typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** `website: url` and `website: { type: url }` are the same */
@@ -115,6 +121,7 @@ export const KINDS: Record<FieldType, string> = {
     email: 'An email address',
     number: 'A number',
     boolean: 'Yes or no',
+    color: 'A color',
     list: 'A list',
     group: 'A few boxes together',
     code: 'Code',
@@ -144,6 +151,7 @@ export function asKind(name: string, field: Field, type: FieldType, { isInside, 
         ...(type === 'select' && { options: field.options ?? [] }),
         ...(type === 'reference' && { to: field.to ?? lists[0] ?? '' }),
         ...((type === 'select' || type === 'reference') && field.multiple && { multiple: true }),
+        ...(type === 'select' && field.multiple && field.ordered && { ordered: true }),
         ...((type === 'list' || type === 'group') && field.fields && { fields: field.fields }),
         ...(type === 'group' && !field.fields && { fields: {} }),
         ...(file && { file }),

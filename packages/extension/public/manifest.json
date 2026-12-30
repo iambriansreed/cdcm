@@ -12,6 +12,6 @@
     "permissions": ["storage", "unlimitedStorage"],
     "web_accessible_resources": [{ "resources": ["editor.html"], "matches": ["https://github.com/*"] }],
     "content_security_policy": {
-        "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' https: data: blob:; connect-src https://api.github.com https://github.com; frame-ancestors https://github.com"
+        "extension_pages": "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https:; font-src 'self' https: data: blob:; media-src https: blob:; img-src 'self' https: data: blob:; connect-src https://api.github.com https://github.com; frame-ancestors https://github.com"
     }
 }

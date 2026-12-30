@@ -121,6 +121,8 @@ function Input(props: Props & { id: string; label: string }) {
             const simple = !text || /^\d{4}-\d\d-\d\d[T ]\d\d:\d\d$/.test(text);
             return simple ? <input {...plain} value={text.replace(' ', 'T')} type="datetime-local" /> : <input {...plain} type="text" />;
         }
+        case 'color':
+            return <Color {...plain} label={label} />;
         case 'email':
             return <input {...plain} type="email" />;
         case 'url':
@@ -178,8 +180,38 @@ function Choice({ id, value, onChange, options, field }: Props & { id: string; o
 
 const asList = (value: unknown) => (Array.isArray(value) ? value : value === undefined || value === null || value === '' ? [] : [value]);
 
-function Checks({ value, onChange, field }: Props) {
+/** the box works for a color somebody copied, and the square for one they pick */
+function Color({ id, value, label, required, onInput }: { id: string; value: string; label: string; required?: boolean; onInput: (event: { currentTarget: { value: string } }) => void }) {
+    return (
+        <div class="row color">
+            <input type="color" aria-label={`Pick ${label}`} value={/^#[0-9a-f]{6}$/i.test(value) ? value : '#ffffff'} onInput={onInput} />
+            <input id={id} type="text" value={value} required={required} placeholder="#000000" spellcheck={false} maxLength={7} onInput={onInput} />
+        </div>
+    );
+}
+
+function Checks(props: Props) {
+    const { value, onChange, field } = props;
     const chosen = asList(value).map(String);
+    if (field.ordered && field.multiple)
+        return (
+            <div class="ordered">
+                {[...chosen, ...(field.options ?? []).filter((option) => !chosen.includes(option))].map((option, index) => (
+                    <div class="row" key={option}>
+                        <label class="check">
+                            <input type="checkbox" checked={index < chosen.length} onChange={(event) => onChange(event.currentTarget.checked ? [...chosen, option] : chosen.filter((other) => other !== option))} />
+                            {option}
+                        </label>
+                        {index < chosen.length && (
+                            <span class="order">
+                                <button type="button" class="tool" disabled={index === 0} aria-label={`Move ${option} up`} title="Move up" onClick={() => onChange(move(chosen, index, index - 1))}>↑</button>
+                                <button type="button" class="tool" disabled={index === chosen.length - 1} aria-label={`Move ${option} down`} title="Move down" onClick={() => onChange(move(chosen, index, index + 1))}>↓</button>
+                            </span>
+                        )}
+                    </div>
+                ))}
+            </div>
+        );
     return (
         <div class="checks">
             {(field.options ?? []).map((option) => (

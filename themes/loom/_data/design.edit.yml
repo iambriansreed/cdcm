@@ -1,0 +1,9 @@
+type: group
+fields:
+  background: { type: color, required: true, label: Background }
+  text: { type: color, required: true, label: Text }
+  highlight: { type: color, required: true, label: Highlight, help: "Links, buttons and labels" }
+  edge: { type: color, required: true, label: Edges, help: "The stripes at the sides, and the page you're on in the menu" }
+  heading_font: { type: select, required: true, label: Headings, options: [Handjet, Familjen Grotesk, Serif, System] }
+  text_font: { type: select, required: true, label: Text font, options: [Familjen Grotesk, Serif, System] }
+  logo: { type: image, label: Logo, help: "It takes the place of the name in the menu. On a wide screen the menu is narrow, so a tall or square one works best" }

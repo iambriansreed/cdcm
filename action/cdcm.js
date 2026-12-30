@@ -112,17 +112,17 @@ var require_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    function visit_(key, node, visitor, path6) {
-      const ctrl = callVisitor(key, node, visitor, path6);
+    function visit_(key, node, visitor, path5) {
+      const ctrl = callVisitor(key, node, visitor, path5);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visit_(key, ctrl, visitor, path6);
+        replaceNode(key, path5, ctrl);
+        return visit_(key, ctrl, visitor, path5);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path5 = Object.freeze(path5.concat(node));
           for (let i2 = 0; i2 < node.items.length; ++i2) {
-            const ci = visit_(i2, node.items[i2], visitor, path6);
+            const ci = visit_(i2, node.items[i2], visitor, path5);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -133,13 +133,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = visit_("key", node.key, visitor, path6);
+          path5 = Object.freeze(path5.concat(node));
+          const ck = visit_("key", node.key, visitor, path5);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = visit_("value", node.value, visitor, path6);
+          const cv = visit_("value", node.value, visitor, path5);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -160,17 +160,17 @@ var require_visit = __commonJS({
     visitAsync.BREAK = BREAK;
     visitAsync.SKIP = SKIP2;
     visitAsync.REMOVE = REMOVE;
-    async function visitAsync_(key, node, visitor, path6) {
-      const ctrl = await callVisitor(key, node, visitor, path6);
+    async function visitAsync_(key, node, visitor, path5) {
+      const ctrl = await callVisitor(key, node, visitor, path5);
       if (identity.isNode(ctrl) || identity.isPair(ctrl)) {
-        replaceNode(key, path6, ctrl);
-        return visitAsync_(key, ctrl, visitor, path6);
+        replaceNode(key, path5, ctrl);
+        return visitAsync_(key, ctrl, visitor, path5);
       }
       if (typeof ctrl !== "symbol") {
         if (identity.isCollection(node)) {
-          path6 = Object.freeze(path6.concat(node));
+          path5 = Object.freeze(path5.concat(node));
           for (let i2 = 0; i2 < node.items.length; ++i2) {
-            const ci = await visitAsync_(i2, node.items[i2], visitor, path6);
+            const ci = await visitAsync_(i2, node.items[i2], visitor, path5);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -181,13 +181,13 @@ var require_visit = __commonJS({
             }
           }
         } else if (identity.isPair(node)) {
-          path6 = Object.freeze(path6.concat(node));
-          const ck = await visitAsync_("key", node.key, visitor, path6);
+          path5 = Object.freeze(path5.concat(node));
+          const ck = await visitAsync_("key", node.key, visitor, path5);
           if (ck === BREAK)
             return BREAK;
           else if (ck === REMOVE)
             node.key = null;
-          const cv = await visitAsync_("value", node.value, visitor, path6);
+          const cv = await visitAsync_("value", node.value, visitor, path5);
           if (cv === BREAK)
             return BREAK;
           else if (cv === REMOVE)
@@ -214,23 +214,23 @@ var require_visit = __commonJS({
       }
       return visitor;
     }
-    function callVisitor(key, node, visitor, path6) {
+    function callVisitor(key, node, visitor, path5) {
       if (typeof visitor === "function")
-        return visitor(key, node, path6);
+        return visitor(key, node, path5);
       if (identity.isMap(node))
-        return visitor.Map?.(key, node, path6);
+        return visitor.Map?.(key, node, path5);
       if (identity.isSeq(node))
-        return visitor.Seq?.(key, node, path6);
+        return visitor.Seq?.(key, node, path5);
       if (identity.isPair(node))
-        return visitor.Pair?.(key, node, path6);
+        return visitor.Pair?.(key, node, path5);
       if (identity.isScalar(node))
-        return visitor.Scalar?.(key, node, path6);
+        return visitor.Scalar?.(key, node, path5);
       if (identity.isAlias(node))
-        return visitor.Alias?.(key, node, path6);
+        return visitor.Alias?.(key, node, path5);
       return void 0;
     }
-    function replaceNode(key, path6, node) {
-      const parent = path6[path6.length - 1];
+    function replaceNode(key, path5, node) {
+      const parent = path5[path5.length - 1];
       if (identity.isCollection(parent)) {
         parent.items[key] = node;
       } else if (identity.isPair(parent)) {
@@ -842,10 +842,10 @@ var require_Collection = __commonJS({
     var createNode = require_createNode();
     var identity = require_identity();
     var Node = require_Node();
-    function collectionFromPath(schema, path6, value) {
+    function collectionFromPath(schema, path5, value) {
       let v = value;
-      for (let i2 = path6.length - 1; i2 >= 0; --i2) {
-        const k = path6[i2];
+      for (let i2 = path5.length - 1; i2 >= 0; --i2) {
+        const k = path5[i2];
         if (typeof k === "number" && Number.isInteger(k) && k >= 0) {
           const a = [];
           a[k] = v;
@@ -864,7 +864,7 @@ var require_Collection = __commonJS({
         sourceObjects: /* @__PURE__ */ new Map()
       });
     }
-    var isEmptyPath = (path6) => path6 == null || typeof path6 === "object" && !!path6[Symbol.iterator]().next().done;
+    var isEmptyPath = (path5) => path5 == null || typeof path5 === "object" && !!path5[Symbol.iterator]().next().done;
     var Collection = class extends Node.NodeBase {
       constructor(type, schema) {
         super(type);
@@ -894,11 +894,11 @@ var require_Collection = __commonJS({
        * be a Pair instance or a `{ key, value }` object, which may not have a key
        * that already exists in the map.
        */
-      addIn(path6, value) {
-        if (isEmptyPath(path6))
+      addIn(path5, value) {
+        if (isEmptyPath(path5))
           this.add(value);
         else {
-          const [key, ...rest] = path6;
+          const [key, ...rest] = path5;
           const node = this.get(key, true);
           if (identity.isCollection(node))
             node.addIn(rest, value);
@@ -912,8 +912,8 @@ var require_Collection = __commonJS({
        * Removes a value from the collection.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        const [key, ...rest] = path6;
+      deleteIn(path5) {
+        const [key, ...rest] = path5;
         if (rest.length === 0)
           return this.delete(key);
         const node = this.get(key, true);
@@ -927,8 +927,8 @@ var require_Collection = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        const [key, ...rest] = path6;
+      getIn(path5, keepScalar) {
+        const [key, ...rest] = path5;
         const node = this.get(key, true);
         if (rest.length === 0)
           return !keepScalar && identity.isScalar(node) ? node.value : node;
@@ -946,8 +946,8 @@ var require_Collection = __commonJS({
       /**
        * Checks if the collection includes a value with the key `key`.
        */
-      hasIn(path6) {
-        const [key, ...rest] = path6;
+      hasIn(path5) {
+        const [key, ...rest] = path5;
         if (rest.length === 0)
           return this.has(key);
         const node = this.get(key, true);
@@ -957,8 +957,8 @@ var require_Collection = __commonJS({
        * Sets a value in this collection. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        const [key, ...rest] = path6;
+      setIn(path5, value) {
+        const [key, ...rest] = path5;
         if (rest.length === 0) {
           this.set(key, value);
         } else {
@@ -3473,9 +3473,9 @@ var require_Document = __commonJS({
           this.contents.add(value);
       }
       /** Adds a value to the document. */
-      addIn(path6, value) {
+      addIn(path5, value) {
         if (assertCollection(this.contents))
-          this.contents.addIn(path6, value);
+          this.contents.addIn(path5, value);
       }
       /**
        * Create a new `Alias` node, ensuring that the target `node` has the required anchor.
@@ -3550,14 +3550,14 @@ var require_Document = __commonJS({
        * Removes a value from the document.
        * @returns `true` if the item was found and removed.
        */
-      deleteIn(path6) {
-        if (Collection.isEmptyPath(path6)) {
+      deleteIn(path5) {
+        if (Collection.isEmptyPath(path5)) {
           if (this.contents == null)
             return false;
           this.contents = null;
           return true;
         }
-        return assertCollection(this.contents) ? this.contents.deleteIn(path6) : false;
+        return assertCollection(this.contents) ? this.contents.deleteIn(path5) : false;
       }
       /**
        * Returns item at `key`, or `undefined` if not found. By default unwraps
@@ -3572,10 +3572,10 @@ var require_Document = __commonJS({
        * scalar values from their surrounding node; to disable set `keepScalar` to
        * `true` (collections are always returned intact).
        */
-      getIn(path6, keepScalar) {
-        if (Collection.isEmptyPath(path6))
+      getIn(path5, keepScalar) {
+        if (Collection.isEmptyPath(path5))
           return !keepScalar && identity.isScalar(this.contents) ? this.contents.value : this.contents;
-        return identity.isCollection(this.contents) ? this.contents.getIn(path6, keepScalar) : void 0;
+        return identity.isCollection(this.contents) ? this.contents.getIn(path5, keepScalar) : void 0;
       }
       /**
        * Checks if the document includes a value with the key `key`.
@@ -3586,10 +3586,10 @@ var require_Document = __commonJS({
       /**
        * Checks if the document includes a value at `path`.
        */
-      hasIn(path6) {
-        if (Collection.isEmptyPath(path6))
+      hasIn(path5) {
+        if (Collection.isEmptyPath(path5))
           return this.contents !== void 0;
-        return identity.isCollection(this.contents) ? this.contents.hasIn(path6) : false;
+        return identity.isCollection(this.contents) ? this.contents.hasIn(path5) : false;
       }
       /**
        * Sets a value in this document. For `!!set`, `value` needs to be a
@@ -3606,13 +3606,13 @@ var require_Document = __commonJS({
        * Sets a value in this document. For `!!set`, `value` needs to be a
        * boolean to add/remove the item from the set.
        */
-      setIn(path6, value) {
-        if (Collection.isEmptyPath(path6)) {
+      setIn(path5, value) {
+        if (Collection.isEmptyPath(path5)) {
           this.contents = value;
         } else if (this.contents == null) {
-          this.contents = Collection.collectionFromPath(this.schema, Array.from(path6), value);
+          this.contents = Collection.collectionFromPath(this.schema, Array.from(path5), value);
         } else if (assertCollection(this.contents)) {
-          this.contents.setIn(path6, value);
+          this.contents.setIn(path5, value);
         }
       }
       /**
@@ -5573,9 +5573,9 @@ var require_cst_visit = __commonJS({
     visit.BREAK = BREAK;
     visit.SKIP = SKIP2;
     visit.REMOVE = REMOVE;
-    visit.itemAtPath = (cst, path6) => {
+    visit.itemAtPath = (cst, path5) => {
       let item = cst;
-      for (const [field, index] of path6) {
+      for (const [field, index] of path5) {
         const tok = item?.[field];
         if (tok && "items" in tok) {
           item = tok.items[index];
@@ -5584,23 +5584,23 @@ var require_cst_visit = __commonJS({
       }
       return item;
     };
-    visit.parentCollection = (cst, path6) => {
-      const parent = visit.itemAtPath(cst, path6.slice(0, -1));
-      const field = path6[path6.length - 1][0];
+    visit.parentCollection = (cst, path5) => {
+      const parent = visit.itemAtPath(cst, path5.slice(0, -1));
+      const field = path5[path5.length - 1][0];
       const coll = parent?.[field];
       if (coll && "items" in coll)
         return coll;
       throw new Error("Parent collection not found");
     };
-    function _visit(path6, item, visitor) {
-      let ctrl = visitor(item, path6);
+    function _visit(path5, item, visitor) {
+      let ctrl = visitor(item, path5);
       if (typeof ctrl === "symbol")
         return ctrl;
       for (const field of ["key", "value"]) {
         const token = item[field];
         if (token && "items" in token) {
           for (let i2 = 0; i2 < token.items.length; ++i2) {
-            const ci = _visit(Object.freeze(path6.concat([[field, i2]])), token.items[i2], visitor);
+            const ci = _visit(Object.freeze(path5.concat([[field, i2]])), token.items[i2], visitor);
             if (typeof ci === "number")
               i2 = ci - 1;
             else if (ci === BREAK)
@@ -5611,10 +5611,10 @@ var require_cst_visit = __commonJS({
             }
           }
           if (typeof ctrl === "function" && field === "key")
-            ctrl = ctrl(item, path6);
+            ctrl = ctrl(item, path5);
         }
       }
-      return typeof ctrl === "function" ? ctrl(item, path6) : ctrl;
+      return typeof ctrl === "function" ? ctrl(item, path5) : ctrl;
     }
     exports.visit = visit;
   }
@@ -7371,7 +7371,7 @@ var require_liquid_node = __commonJS({
     "use strict";
     Object.defineProperty(exports, "__esModule", { value: true });
     var stream = __require("stream");
-    var path6 = __require("path");
+    var path5 = __require("path");
     var fs$1 = __require("fs");
     var crypto = __require("crypto");
     var Token = class {
@@ -9022,9 +9022,9 @@ var require_liquid_node = __commonJS({
       return fs$1.readFileSync(filepath, "utf8");
     }
     function resolve(root, file, ext) {
-      if (!path6.extname(file))
+      if (!path5.extname(file))
         file += ext;
-      return path6.resolve(root, file);
+      return path5.resolve(root, file);
     }
     function fallback(file) {
       try {
@@ -9033,14 +9033,14 @@ var require_liquid_node = __commonJS({
       }
     }
     function dirname(filepath) {
-      return path6.dirname(filepath);
+      return path5.dirname(filepath);
     }
     var realpathAsync = promisify(fs$1.realpath);
     async function contains(root, file) {
       try {
         const realRoot = await realpathAsync(root);
         const realFile = await realpathAsync(file);
-        const prefix = realRoot.endsWith(path6.sep) ? realRoot : realRoot + path6.sep;
+        const prefix = realRoot.endsWith(path5.sep) ? realRoot : realRoot + path5.sep;
         return realFile.startsWith(prefix);
       } catch {
         return false;
@@ -9050,7 +9050,7 @@ var require_liquid_node = __commonJS({
       try {
         const realRoot = fs$1.realpathSync(root);
         const realFile = fs$1.realpathSync(file);
-        const prefix = realRoot.endsWith(path6.sep) ? realRoot : realRoot + path6.sep;
+        const prefix = realRoot.endsWith(path5.sep) ? realRoot : realRoot + path5.sep;
         return realFile.startsWith(prefix);
       } catch {
         return false;
@@ -9067,7 +9067,7 @@ var require_liquid_node = __commonJS({
       dirname,
       contains,
       containsSync,
-      sep: path6.sep
+      sep: path5.sep
     });
     function chargeJsonReplacerValue(memoryLimit, val) {
       if (typeof val === "string") {
@@ -10302,10 +10302,10 @@ var require_liquid_node = __commonJS({
             yield filepath;
         }
       }
-      dirname(path7) {
+      dirname(path6) {
         const fs7 = this.options.fs;
         assert(fs7.dirname, "`fs.dirname` is required for relative reference");
-        return fs7.dirname(path7);
+        return fs7.dirname(path6);
       }
       lookupError(file, roots) {
         const err = new Error("ENOENT");
@@ -10709,7 +10709,7 @@ var require_liquid_node = __commonJS({
       uri_escape,
       slugify
     });
-    var join = argumentsToValue(function(v, arg) {
+    var join2 = argumentsToValue(function(v, arg) {
       const array = toArray(v);
       const sep = isNil(arg) ? " " : stringify(arg);
       let outputSize = sep.length * Math.max(array.length - 1, 0);
@@ -10981,7 +10981,7 @@ var require_liquid_node = __commonJS({
     }
     var arrayFilters = /* @__PURE__ */ Object.freeze({
       __proto__: null,
-      join,
+      join: join2,
       last,
       first,
       reverse,
@@ -12546,7 +12546,7 @@ var require_liquid_node = __commonJS({
 
 // dist/cli.js
 import fs5 from "node:fs/promises";
-import path5 from "node:path";
+import path4 from "node:path";
 import { parseArgs } from "node:util";
 
 // ../core/dist/types.js
@@ -12561,6 +12561,7 @@ var FIELD_TYPES = [
   "datetime",
   "url",
   "email",
+  "color",
   "select",
   "list",
   "group",
@@ -12601,6 +12602,7 @@ var SETTINGS = {
   help: (value) => typeof value === "string",
   required: (value) => typeof value === "boolean",
   multiple: (value) => typeof value === "boolean",
+  ordered: (value) => typeof value === "boolean",
   max: (value) => typeof value === "number" && value > 0,
   options: (value) => Array.isArray(value) && value.length > 0,
   to: (value) => typeof value === "string",
@@ -12664,6 +12666,7 @@ function overrideFields(fields, raw, report2) {
 var DATE = /^\d{4}-\d{2}-\d{2}$/;
 var DATETIME = /^(\d{4}-\d{2}-\d{2})[T ]([01]\d|2[0-3]):[0-5]\d(:[0-5]\d(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/;
 var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+var COLOR = /^#[0-9a-f]{6}$/i;
 function isDay(text) {
   if (!DATE.test(text))
     return false;
@@ -12696,6 +12699,8 @@ function checkText(value, field, name, { report: report2, exists }) {
   }
   if (field.type === "email" && !EMAIL.test(value))
     report2(`\`${value}\` is not an email address`, name);
+  if (field.type === "color" && !COLOR.test(value))
+    report2(`\`${value}\` is not a color like #0b7a33`, name);
   if (field.type === "url" && !isUrl(value))
     report2(`\`${value}\` is not a web address. Start it with https://`, name);
   if (field.type === "select" && field.options && !field.options.includes(value))
@@ -12778,16 +12783,16 @@ var SITE_FIELDS = {
 var MAIN_FIELDS = { title: { type: "text" }, description: { type: "textarea" } };
 var message = (error) => error instanceof Error ? error.message : String(error);
 var stem = (name) => name.replace(/\.[^.]+$/, "");
-var isIgnored = (path6) => path6.split("/").some((part) => /^[._]/.test(part) || /^readme\.md$/i.test(part));
+var isIgnored = (path5) => path5.split("/").some((part) => /^[._]/.test(part) || /^readme\.md$/i.test(part));
 async function parseSite(source) {
   const paths = [...source.paths].sort();
   const problems = [];
-  const problem = (path6, text, field, level = "error") => void problems.push({ level, path: path6, ...field && { field }, message: text });
-  async function load(path6, parse2) {
+  const problem = (path5, text, field, level = "error") => void problems.push({ level, path: path5, ...field && { field }, message: text });
+  async function load(path5, parse2) {
     try {
-      return parse2(await source.read(path6));
+      return parse2(await source.read(path5));
     } catch (error) {
-      problem(path6, `can't be read: ${message(error)}`);
+      problem(path5, `can't be read: ${message(error)}`);
     }
   }
   const types = await readTypes();
@@ -12808,26 +12813,26 @@ async function parseSite(source) {
     for (const { name, layout } of types)
       if (!items.some(({ type }) => type === name))
         problem(layout, `is ready, but \`${name}\` has no content yet`, void 0, "warning");
-    for (const path6 of paths) {
-      const name = path6.match(SHARED_LAYOUT)?.[1];
-      if (!name || path6 === MAIN_LAYOUT)
+    for (const path5 of paths) {
+      const name = path5.match(SHARED_LAYOUT)?.[1];
+      if (!name || path5 === MAIN_LAYOUT)
         continue;
       const type = types.find((type2) => type2.name === name);
       if (!type)
-        problem(path6, `is not used: there is no \`${name}\` folder`, void 0, "warning");
-      else if (type.layout !== path6)
-        problem(path6, `is not used: ${type.layout} comes first`, void 0, "warning");
+        problem(path5, `is not used: there is no \`${name}\` folder`, void 0, "warning");
+      else if (type.layout !== path5)
+        problem(path5, `is not used: ${type.layout} comes first`, void 0, "warning");
     }
   }
   function contentFolders() {
-    const names = paths.filter((path6) => OWN_LAYOUT.test(path6) || CONTENT.test(path6) && !isIgnored(path6)).map((path6) => path6.split("/")[0]);
+    const names = paths.filter((path5) => OWN_LAYOUT.test(path5) || CONTENT.test(path5) && !isIgnored(path5)).map((path5) => path5.split("/")[0]);
     return [...new Set(names)].filter((name) => name !== ASSETS);
   }
   async function readTypes() {
     const found = /* @__PURE__ */ new Map();
     const read = /* @__PURE__ */ new Map();
     for (const name of contentFolders()) {
-      const layout = [`${name}/layout.html`, `_layouts/${name}.html`].find((path6) => paths.includes(path6)) ?? MAIN_LAYOUT;
+      const layout = [`${name}/layout.html`, `_layouts/${name}.html`].find((path5) => paths.includes(path5)) ?? MAIN_LAYOUT;
       if (!read.has(layout))
         read.set(layout, readLayout(layout));
       found.set(name, { name, layout, fields: await read.get(layout) });
@@ -12836,114 +12841,114 @@ async function parseSite(source) {
       checkReferences(type.fields, type.layout, found);
     return [...found.values()];
   }
-  async function readLayout(path6) {
-    const header = paths.includes(path6) ? (await load(path6, parseHeader))?.header : void 0;
-    if (path6 === MAIN_LAYOUT && header?.edit === void 0)
+  async function readLayout(path5) {
+    const header = paths.includes(path5) ? (await load(path5, parseHeader))?.header : void 0;
+    if (path5 === MAIN_LAYOUT && header?.edit === void 0)
       return MAIN_FIELDS;
-    return readFields(header?.edit ?? {}, (text, field) => problem(path6, text, field));
+    return readFields(header?.edit ?? {}, (text, field) => problem(path5, text, field));
   }
-  function checkReferences(fields, path6, found) {
+  function checkReferences(fields, path5, found) {
     for (const [name, field] of Object.entries(fields)) {
       if (field.to && !found.has(field.to))
-        problem(path6, `points to \`${field.to}\`, which is not a content folder`, name);
+        problem(path5, `points to \`${field.to}\`, which is not a content folder`, name);
       if (field.fields)
-        checkReferences(field.fields, path6, found);
+        checkReferences(field.fields, path5, found);
     }
   }
   async function readItems(type) {
     const folders = /* @__PURE__ */ new Map();
     const files = [];
-    for (const path6 of paths) {
-      if (!path6.startsWith(`${type.name}/`) || isIgnored(path6))
+    for (const path5 of paths) {
+      if (!path5.startsWith(`${type.name}/`) || isIgnored(path5))
         continue;
-      const [, first, ...rest] = path6.split("/");
+      const [, first, ...rest] = path5.split("/");
       if (rest.length === 0) {
         if (/\.(md|html|json)$/.test(first) && !NOT_ITEMS.includes(first))
-          files.push(path6);
+          files.push(path5);
       } else {
         folders.set(first, [...folders.get(first) ?? [], rest.join("/")]);
       }
     }
     return Promise.all([
-      ...files.map((path6) => readFile(type, path6)),
+      ...files.map((path5) => readFile(type, path5)),
       ...[...folders].map(([id, names]) => readFolder(type, id, names))
     ]);
   }
-  async function readFile(type, path6) {
+  async function readFile(type, path5) {
     const values = {};
     let fields = type.fields;
-    if (path6.endsWith(".json")) {
-      Object.assign(values, await loadDetails(path6));
+    if (path5.endsWith(".json")) {
+      Object.assign(values, await loadDetails(path5));
     } else {
-      const file = await load(path6, parseHeader);
+      const file = await load(path5, parseHeader);
       if (file) {
         Object.assign(values, file.header, { body: file.body });
-        fields = overrideFields(fields, file.header.edit, (text, field) => problem(path6, text, field));
+        fields = overrideFields(fields, file.header.edit, (text, field) => problem(path5, text, field));
         delete values.edit;
         fields = {
           ...fields,
-          body: fields.body ?? { type: path6.endsWith(".md") ? "wysiwyg" : "code" }
+          body: fields.body ?? { type: path5.endsWith(".md") ? "wysiwyg" : "code" }
         };
       }
     }
-    const sources = Object.fromEntries(Object.keys(fields).map((key) => [key, path6]));
-    return { type: type.name, id: stem(path6.split("/").pop()), path: path6, values, fields, sources };
+    const sources = Object.fromEntries(Object.keys(fields).map((key) => [key, path5]));
+    return { type: type.name, id: stem(path5.split("/").pop()), path: path5, values, fields, sources };
   }
   async function readFolder(type, id, names) {
-    const path6 = `${type.name}/${id}`;
+    const path5 = `${type.name}/${id}`;
     const values = {};
     const sources = {};
     if (names.includes(DETAILS)) {
-      Object.assign(values, await loadDetails(`${path6}/${DETAILS}`));
+      Object.assign(values, await loadDetails(`${path5}/${DETAILS}`));
     } else if (Object.values(type.fields).some((field) => field.required && !field.file)) {
-      problem(path6, `has no ${DETAILS}`);
+      problem(path5, `has no ${DETAILS}`);
     }
     const fields = { ...type.fields };
     if (!fields.body && names.includes("body.md"))
       fields.body = { type: "wysiwyg", file: "body.md" };
     for (const [key, field] of Object.entries(fields)) {
       if (!field.file) {
-        sources[key] = `${path6}/${DETAILS}`;
+        sources[key] = `${path5}/${DETAILS}`;
         continue;
       }
       if (Object.hasOwn(values, key))
-        problem(`${path6}/${DETAILS}`, `is ignored here, because it belongs in ${field.file}`, key, "warning");
+        problem(`${path5}/${DETAILS}`, `is ignored here, because it belongs in ${field.file}`, key, "warning");
       delete values[key];
-      const name = findFile(names, field, path6, key);
-      sources[key] = `${path6}/${name ?? field.file}`;
+      const name = findFile(names, field, path5, key);
+      sources[key] = `${path5}/${name ?? field.file}`;
       if (!name)
         continue;
-      values[key] = field.type === "image" ? `${path6}/${name}` : await load(`${path6}/${name}`, (text) => text.replace(/^\uFEFF/, "").trim());
+      values[key] = field.type === "image" ? `${path5}/${name}` : await load(`${path5}/${name}`, (text) => text.replace(/^\uFEFF/, "").trim());
     }
-    return { type: type.name, id, path: path6, values, fields, sources };
+    return { type: type.name, id, path: path5, values, fields, sources };
   }
-  function findFile(names, field, path6, key) {
+  function findFile(names, field, path5, key) {
     const wanted = field.file;
     const anyImage = field.type === "image" && !IMAGE.test(wanted);
     const compare = (name) => anyImage && IMAGE.test(name) ? stem(name) : name;
     const exact = names.filter((name) => compare(name) === wanted);
     if (exact.length > 1)
-      problem(path6, `has more than one file: ${exact.join(", ")}`, key, "warning");
+      problem(path5, `has more than one file: ${exact.join(", ")}`, key, "warning");
     if (exact[0])
       return exact[0];
     const close = names.find((name) => compare(name).toLowerCase() === wanted.toLowerCase());
     if (close)
-      problem(`${path6}/${close}`, `must be named \`${wanted}\`, in that exact case`, key);
+      problem(`${path5}/${close}`, `must be named \`${wanted}\`, in that exact case`, key);
     return close;
   }
-  async function loadDetails(path6) {
-    const details = await load(path6, parseJson);
+  async function loadDetails(path5) {
+    const details = await load(path5, parseJson);
     if (details === void 0 || isRecord(details))
       return details;
-    problem(path6, "must be a group of named values, starting with {");
+    problem(path5, "must be a group of named values, starting with {");
   }
   async function readData() {
     const files = [];
-    for (const path6 of paths) {
-      const name = path6.match(DATA)?.[1];
+    for (const path5 of paths) {
+      const name = path5.match(DATA)?.[1];
       if (!name)
         continue;
-      const file = { name, path: path6, value: await load(path6, parseJson) };
+      const file = { name, path: path5, value: await load(path5, parseJson) };
       const editPath = `_data/${name}.edit.yml`;
       if (paths.includes(editPath)) {
         const settings = await load(editPath, parseYaml);
@@ -12951,7 +12956,7 @@ async function parseSite(source) {
         if (settings !== void 0)
           file.field = readField(name, settings, report2);
       }
-      if (path6 === SITE)
+      if (path5 === SITE)
         file.field = {
           ...file.field,
           type: "group",
@@ -12965,14 +12970,14 @@ async function parseSite(source) {
   function checkItems() {
     const ids = new Map(types.map(({ name }) => [name, /* @__PURE__ */ new Set()]));
     const slugs = /* @__PURE__ */ new Map();
-    for (const { type, id, path: path6, values } of items) {
+    for (const { type, id, path: path5, values } of items) {
       const slug = typeof values.slug === "string" && values.slug ? values.slug : id;
       ids.get(type).add(id).add(slug);
       const other = slugs.get(`${type}/${slug}`);
       if (other)
-        problem(path6, `has the same address, \`${slug}\`, as ${other}`, "slug");
+        problem(path5, `has the same address, \`${slug}\`, as ${other}`, "slug");
       else
-        slugs.set(`${type}/${slug}`, path6);
+        slugs.set(`${type}/${slug}`, path5);
     }
     for (const item of items) {
       const broken = new Set(problems.filter((p) => !p.field).map((p) => p.path));
@@ -12980,23 +12985,23 @@ async function parseSite(source) {
       validateValues(item.values, item.fields, {
         exists: (type, id) => ids.get(type)?.has(id) ?? true,
         report: (text, field, level) => {
-          const path6 = source2(field);
-          if (!broken.has(path6) && !broken.has(item.path))
-            problem(path6, text, field, level);
+          const path5 = source2(field);
+          if (!broken.has(path5) && !broken.has(item.path))
+            problem(path5, text, field, level);
         }
       });
     }
   }
   function checkData() {
     const exists = (type, id) => !types.some(({ name }) => name === type) || items.some((item) => item.type === type && (item.id === id || item.values.slug === id));
-    for (const { name, path: path6, value, field } of data) {
+    for (const { name, path: path5, value, field } of data) {
       if (!field || value === void 0)
         continue;
       if (isEmpty(value) && !field.required)
         continue;
       validateValue(value, field, name, {
         exists,
-        report: (text, key, level) => problem(path6, text, key, level)
+        report: (text, key, level) => problem(path5, text, key, level)
       });
     }
   }
@@ -13048,9 +13053,11 @@ async function withTheme(root, theme) {
 }
 
 // dist/build.js
-var import_liquidjs = __toESM(require_liquid_node(), 1);
 import fs3 from "node:fs/promises";
-import path3 from "node:path";
+import path2 from "node:path";
+
+// dist/site.js
+var import_liquidjs = __toESM(require_liquid_node(), 1);
 
 // ../../node_modules/marked/lib/marked.esm.js
 function we() {
@@ -15217,8 +15224,18 @@ var Hi = j.parse;
 var Di = q.lex;
 
 // dist/urls.js
-import path2 from "node:path/posix";
 var isFolderItem = (item) => !/\.(md|html|json)$/.test(item.path);
+var folderOf = (file) => file.split("/").slice(0, -1).join("/");
+function join(folder, link) {
+  const parts = folder ? folder.split("/") : [];
+  for (const part of link.split("/")) {
+    if (part === ".." && parts.length && parts.at(-1) !== "..")
+      parts.pop();
+    else if (part && part !== ".")
+      parts.push(part);
+  }
+  return parts.join("/");
+}
 var isExternal = (url) => /^([a-z][a-z\d+.-]*:|\/\/|#|\/)/i.test(url);
 function createLinkResolver(items, files) {
   const byPath = /* @__PURE__ */ new Map();
@@ -15230,12 +15247,12 @@ function createLinkResolver(items, files) {
     const [, target = "", suffix = ""] = link.match(/^([^?#]*)(.*)$/s) ?? [];
     let file;
     try {
-      file = path2.join(path2.dirname(from), decodeURIComponent(target)).replace(/\/$/, "");
+      file = join(folderOf(from), decodeURIComponent(target));
     } catch {
       return link;
     }
     const item = byPath.get(file) ?? // a text file inside an item's folder is part of its page
-    (/\.(md|json)$/.test(file) ? byPath.get(path2.dirname(file)) : void 0);
+    (/\.(md|json)$/.test(file) ? byPath.get(folderOf(file)) : void 0);
     const url = item ? itemUrl(item) : files.get(file);
     return url === void 0 ? link : url + suffix;
   };
@@ -15249,8 +15266,9 @@ function addBase(html, base) {
   });
 }
 
-// dist/build.js
+// dist/site.js
 var MAIN_LAYOUT2 = "_layouts/index.html";
+var INCLUDES = "_includes/";
 var ROOT_FILE = /^[^._/][^/]*\.(ico|png|svg|txt|xml|webmanifest)$/i;
 var TEXT = /\.(md|html|json)$/;
 var Html = class {
@@ -15263,20 +15281,20 @@ var Html = class {
   }
 };
 var escapeHtml = (value) => value instanceof Html ? value.toString() : String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&#34;", "'": "&#39;" })[char]);
-async function buildSite(root, base = "", theme) {
-  const source = await (theme ? withTheme(root, theme) : fromDirectory(root));
+async function renderSite(source, { base = "", editUrl: editUrl2, only } = {}) {
   const site = await parseSite(source);
   const problems = [...site.problems];
   const outputs = /* @__PURE__ */ new Map();
   const origins = /* @__PURE__ */ new Map();
-  const problem = (path6, message2, level = "error") => void problems.push({ level, path: path6, message: message2 });
+  const problem = (path5, message2, level = "error") => void problems.push({ level, path: path5, message: message2 });
   const failed = () => problems.some(({ level }) => level === "error");
   const result = () => ({ site, problems, outputs });
-  if (failed())
+  if (failed() && only === void 0)
     return result();
+  const includes = source.paths.filter((file) => file.startsWith(INCLUDES));
+  const templates = Object.fromEntries(await Promise.all(includes.map(async (file) => [file.slice(INCLUDES.length), await source.read(file)])));
   const engine = new import_liquidjs.Liquid({
-    root: path3.join(theme ?? root, "_includes"),
-    partials: path3.join(theme ?? root, "_includes"),
+    templates,
     jekyllInclude: true,
     outputEscape: escapeHtml,
     // dates are days, not moments, so they must not shift with the computer's time zone
@@ -15297,13 +15315,15 @@ async function buildSite(root, base = "", theme) {
     fillPage(item, pages.get(item));
   const scope = siteScope();
   const layouts = /* @__PURE__ */ new Map();
+  const isWanted = (url) => only === void 0 || only === url;
   for (const item of site.items)
-    await renderItem(item);
+    if (isWanted(itemUrl(item)))
+      await renderItem(item);
   for (const file of source.paths)
     await renderListPage(file);
-  if (source.paths.includes("404.html"))
+  if (source.paths.includes("404.html") && isWanted("/404.html"))
     await renderFile("404.html", "/404.html", "404.html");
-  if (!outputs.has("index.html"))
+  if (!outputs.has("index.html") && only === void 0)
     problem("pages/index.md", "is missing, so the site has no home page", "warning");
   return result();
   function place(name, output, from) {
@@ -15339,7 +15359,7 @@ async function buildSite(root, base = "", theme) {
         continue;
       const encoded = url.split("/").map(safeEncode).join("/");
       urls.set(file, encoded);
-      place(decodeURIComponent(encoded).slice(1), { copy: source.locate(file) }, file);
+      place(decodeURIComponent(encoded).slice(1), { copy: file }, file);
     }
     return urls;
   }
@@ -15358,7 +15378,7 @@ async function buildSite(root, base = "", theme) {
       const from = item.sources[key] ?? item.path;
       page[key] = present(value, item.fields[key], from);
     }
-    Object.assign(page, { url, id, edit_url: editUrl(root, item) });
+    Object.assign(page, { url, id, edit_url: editUrl2?.(item) });
   }
   function present(value, field, from) {
     if (!field || value === void 0 || value === null)
@@ -15383,7 +15403,7 @@ async function buildSite(root, base = "", theme) {
     }
   }
   function presentGroup(value, fields, from) {
-    return Object.fromEntries(Object.entries(value).map(([key, entry]) => [
+    return Object.fromEntries(Object.entries(Object(value)).map(([key, entry]) => [
       key,
       present(entry, fields[key], from)
     ]));
@@ -15393,7 +15413,7 @@ async function buildSite(root, base = "", theme) {
     return item && pages.get(item);
   }
   function siteScope() {
-    const data = Object.fromEntries(site.data.map(({ name, value, field, path: path6 }) => [name, present(value, field, path6)]));
+    const data = Object.fromEntries(site.data.map(({ name, value, field, path: path5 }) => [name, present(value, field, path5)]));
     const lists = Object.fromEntries(site.types.map(({ name }) => [
       name,
       site.items.filter((item) => item.type === name).map((item) => pages.get(item)).sort(byDateThenName)
@@ -15425,6 +15445,8 @@ async function buildSite(root, base = "", theme) {
     if (type && !site.types.some(({ name }) => name === type))
       return;
     const url = folderUrl(type ?? HOME);
+    if (!isWanted(url))
+      return;
     await renderFile(file, url, `${decodeURIComponent(url).slice(1)}index.html`);
   }
   async function renderFile(file, url, name) {
@@ -15456,17 +15478,6 @@ async function buildSite(root, base = "", theme) {
     }
   }
 }
-function editUrl(root, item) {
-  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_WORKSPACE } = process.env;
-  if (!GITHUB_REPOSITORY || !GITHUB_REF_NAME)
-    return;
-  const folder = GITHUB_WORKSPACE ? path3.relative(GITHUB_WORKSPACE, path3.resolve(root)) : "";
-  const inside = !folder.startsWith("..") && !path3.isAbsolute(folder);
-  const parts = [...inside ? folder.split(path3.sep) : [], ...item.path.split("/")];
-  const file = parts.filter(Boolean).map(encodeURIComponent).join("/");
-  const action = isFolderItem(item) ? "tree" : "edit";
-  return `${GITHUB_SERVER_URL ?? "https://github.com"}/${GITHUB_REPOSITORY}/${action}/${GITHUB_REF_NAME}/${file}`;
-}
 var safeEncode = (part) => {
   try {
     return encodeURIComponent(decodeURIComponent(part));
@@ -15481,12 +15492,33 @@ function byDateThenName(a, b) {
     return date(a) < date(b) ? 1 : -1;
   return name(a).localeCompare(name(b), "en") || (a.url < b.url ? -1 : 1);
 }
+
+// dist/build.js
+async function buildSite(root, base = "", theme) {
+  const source = await (theme ? withTheme(root, theme) : fromDirectory(root));
+  const build2 = await renderSite(source, { base, editUrl: (item) => editUrl(root, item) });
+  for (const [name, output] of build2.outputs)
+    if ("copy" in output)
+      build2.outputs.set(name, { copy: source.locate(output.copy) });
+  return build2;
+}
+function editUrl(root, item) {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME, GITHUB_WORKSPACE } = process.env;
+  if (!GITHUB_REPOSITORY || !GITHUB_REF_NAME)
+    return;
+  const folder = GITHUB_WORKSPACE ? path2.relative(GITHUB_WORKSPACE, path2.resolve(root)) : "";
+  const inside = !folder.startsWith("..") && !path2.isAbsolute(folder);
+  const parts = [...inside ? folder.split(path2.sep) : [], ...item.path.split("/")];
+  const file = parts.filter(Boolean).map(encodeURIComponent).join("/");
+  const action = isFolderItem(item) ? "tree" : "edit";
+  return `${GITHUB_SERVER_URL ?? "https://github.com"}/${GITHUB_REPOSITORY}/${action}/${GITHUB_REF_NAME}/${file}`;
+}
 async function writeSite(outputs, out) {
   for (const [name, output] of outputs) {
-    const target = path3.join(out, name);
-    if (!target.startsWith(path3.resolve(out) + path3.sep))
+    const target = path2.join(out, name);
+    if (!target.startsWith(path2.resolve(out) + path2.sep))
       throw new Error(`Bad path: ${name}`);
-    await fs3.mkdir(path3.dirname(target), { recursive: true });
+    await fs3.mkdir(path2.dirname(target), { recursive: true });
     if ("text" in output)
       await fs3.writeFile(target, output.text);
     else
@@ -15497,7 +15529,7 @@ async function writeSite(outputs, out) {
 // dist/dev.js
 import fs4 from "node:fs";
 import http from "node:http";
-import path4 from "node:path";
+import path3 from "node:path";
 var TYPES = {
   ".html": "text/html; charset=utf-8",
   ".css": "text/css; charset=utf-8",
@@ -15536,7 +15568,7 @@ async function dev(root, port, theme, report2) {
     };
     const errors = build2.problems.filter(({ level }) => level === "error");
     if (errors.length) {
-      const list = errors.map(({ path: path6, field, message: message2 }) => `<li><b>${escape(path6)}</b>: ${field ? `<code>${escape(field)}</code> ` : ""}${escape(message2)}</li>`);
+      const list = errors.map(({ path: path5, field, message: message2 }) => `<li><b>${escape(path5)}</b>: ${field ? `<code>${escape(field)}</code> ` : ""}${escape(message2)}</li>`);
       return html(500, `<meta charset="utf-8"><h1>Fix these to see the site</h1><ul>${list.join("")}</ul>`);
     }
     let name;
@@ -15545,7 +15577,7 @@ async function dev(root, port, theme, report2) {
     } catch {
       return html(400, "Bad address");
     }
-    const file = [name, path4.posix.join(name, "index.html")].find((name2) => build2.outputs.has(name2));
+    const file = [name, path3.posix.join(name, "index.html")].find((name2) => build2.outputs.has(name2));
     const output = build2.outputs.get(file ?? "404.html");
     const status = file ? 200 : 404;
     if (!output)
@@ -15555,7 +15587,7 @@ async function dev(root, port, theme, report2) {
     const stream = fs4.createReadStream(output.copy);
     stream.on("error", () => response.writeHead(404).end());
     stream.on("open", () => {
-      const type = TYPES[path4.extname(output.copy).toLowerCase()] ?? "application/octet-stream";
+      const type = TYPES[path3.extname(output.copy).toLowerCase()] ?? "application/octet-stream";
       response.writeHead(status, { "content-type": type, "cache-control": "no-store" });
       stream.pipe(response);
     });
@@ -15597,19 +15629,19 @@ Options:
   --base <path>         build: the path the site is published under, such as /my-website
   --port <number>       dev: the port to use (4000)`;
 var plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
-function annotation({ level, path: path6, field, message: message2 }) {
+function annotation({ level, path: path5, field, message: message2 }) {
   const data = (text) => text.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   const property = (text) => data(text).replace(/:/g, "%3A").replace(/,/g, "%2C");
-  return `::${level} file=${property(path6)}::${data(`${path6}: ${field ? `${field} ` : ""}${message2}`)}`;
+  return `::${level} file=${property(path5)}::${data(`${path5}: ${field ? `${field} ` : ""}${message2}`)}`;
 }
 function report(site, problems) {
   const inAction = process.env.GITHUB_ACTIONS === "true";
   for (const problem of problems) {
-    const { level, path: path6, field, message: message2 } = problem;
+    const { level, path: path5, field, message: message2 } = problem;
     if (inAction)
       console.log(annotation(problem));
     else
-      console.log(`${level}  ${path6}: ${field ? `\`${field}\` ` : ""}${message2}`);
+      console.log(`${level}  ${path5}: ${field ? `\`${field}\` ` : ""}${message2}`);
   }
   const errors = problems.filter(({ level }) => level === "error").length;
   console.log(`${plural(site.items.length, "item")} in ${plural(site.types.length, "content folder")}, ${plural(site.data.length, "data file")}: ${plural(errors, "error")}, ` + plural(problems.length - errors, "warning"));
@@ -15617,7 +15649,7 @@ function report(site, problems) {
 }
 var cleanBase = (base) => base.replace(/^\/*|\/*$/g, "").replace(/^(?=.)/, "/");
 async function build(root, out, base, theme) {
-  const relative = path5.relative(out, root);
+  const relative = path4.relative(out, root);
   if (!relative || !relative.startsWith("..")) {
     console.error("--out must be a folder of its own, not one that holds the site");
     return 2;
@@ -15625,7 +15657,7 @@ async function build(root, out, base, theme) {
   const { site, problems, outputs } = await buildSite(root, base, theme);
   if (report(site, problems))
     return 1;
-  if (out === path5.join(root, "_site"))
+  if (out === path4.join(root, "_site"))
     await fs5.rm(out, { recursive: true, force: true });
   else if ((await fs5.readdir(out).catch(() => [])).length) {
     console.error(`${out} is not empty`);
@@ -15656,8 +15688,8 @@ ${USAGE}`);
   }
   const { positionals, values } = parsed;
   const command = positionals[0];
-  const root = path5.resolve(positionals[1] ?? ".");
-  const theme = values.theme ? path5.resolve(values.theme) : void 0;
+  const root = path4.resolve(positionals[1] ?? ".");
+  const theme = values.theme ? path4.resolve(values.theme) : void 0;
   switch (command) {
     case "parse":
       console.log(JSON.stringify(await parseSite(await fromDirectory(root)), null, 2));
@@ -15667,7 +15699,7 @@ ${USAGE}`);
       return report(site, problems) ? 1 : 0;
     }
     case "build":
-      return build(root, path5.resolve(values.out ?? path5.join(root, "_site")), cleanBase(values.base), theme);
+      return build(root, path4.resolve(values.out ?? path4.join(root, "_site")), cleanBase(values.base), theme);
     case "dev": {
       const server = await dev(root, Number(values.port), theme, ({ site, problems }) => report(site, problems));
       console.log(`Preview: http://localhost:${values.port}  (stop with Ctrl+C)`);

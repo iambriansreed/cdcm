@@ -18,6 +18,9 @@
     --del: light-dark(#a32018, #ff9d92);
     --del-ground: light-dark(#ffe3df, #3d1815);
     --on-button: light-dark(#ffffff, #0f1317);
+    --code-tag: light-dark(#8a3ffc, #c9a6ff);
+    --code-name: light-dark(#0b5cad, #8cc4ff);
+    --code-value: light-dark(#9a4b00, #ffb979);
     --radius: 6px;
 }
 
@@ -130,6 +133,41 @@ nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5re
 .help.after { margin-top: 2rem; }
 .code-name code { user-select: all; }
 
+/* the design, and the preview next to it */
+.color input[type='color'] { flex: none; width: 3rem; height: 2.6rem; padding: .2rem; cursor: pointer; }
+.color input[type='text'] { width: 9rem; font-variant-numeric: tabular-nums; }
+.ordered .row { justify-content: space-between; min-height: 2.5rem; max-width: 20rem; }
+details { border-top: 1px solid var(--line); }
+details[open] { padding-bottom: .5rem; }
+details .items { margin-bottom: 0; border-top: 0; }
+details .items li:last-child { border-bottom: 0; }
+summary { cursor: pointer; font-weight: 600; padding: .7rem .5rem; }
+.toggle[aria-pressed='true'] { background: var(--ins-ground); border-color: transparent; color: var(--ins); }
+.app.looking { grid-template-columns: 15rem minmax(22rem, 5fr) minmax(0, 6fr); }
+.app.looking > main { padding-inline: 1.5rem; }
+.look { border-left: 1px solid var(--line); background: var(--side); display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.look-bar { padding: .5rem .75rem; min-height: 3.1rem; }
+.sizes { display: flex; }
+.sizes button { border-color: transparent; background: none; color: var(--muted); }
+.sizes [aria-pressed='true'] { background: var(--ins-ground); color: var(--ins); }
+.look .problems { margin: 0 .75rem .75rem; overflow-wrap: anywhere; }
+.look-box { flex: 1; min-height: 0; overflow: hidden; position: relative; }
+.look-box iframe { border: 0; transform-origin: 0 0; background: #fff; display: block; }
+.look-box iframe[hidden] { display: block; visibility: hidden; }
+.look-note { position: absolute; inset: 2rem 1rem auto; text-align: center; color: var(--muted); }
+.app > main > .coding { max-width: none; height: 100%; display: flex; flex-direction: column; min-height: 24rem; margin-bottom: -4rem; }
+.coding .heading { margin-bottom: 1rem; }
+.code-bar { margin-bottom: .75rem; }
+.code-bar select { width: auto; flex: 0 1 auto; min-width: 0; }
+.codebox { flex: 1; min-height: 0; border: 1px solid var(--edge); border-radius: var(--radius); overflow: hidden; }
+.codebox .cm-editor { height: 100%; outline: none; font-size: .875rem; }
+.codebox:focus-within { border-color: var(--ins); }
+.codebox .cm-scroller { font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; line-height: 1.6; }
+.codebox .cm-gutters { background: var(--side); color: var(--muted); border-right: 1px solid var(--line); }
+.codebox .cm-activeLine, .codebox .cm-activeLineGutter { background: color-mix(in srgb, transparent, var(--text) 5%); }
+.codebox .cm-cursor { border-left-color: var(--text); }
+.codebox .cm-editor .cm-selectionBackground { background: var(--ins-ground) !important; }
+
 /* the text editor */
 .richtext { border: 1px solid var(--edge); border-radius: var(--radius); }
 .richtext:focus-within { border-color: var(--ins); }
@@ -224,7 +262,13 @@ a.button { background: var(--ins); color: var(--on-button); border-radius: var(-
 .copy { border-color: transparent; padding: .45rem .5rem; margin-left: -.5rem; display: inline-flex; gap: .75rem; align-items: baseline; font-weight: 500; text-align: left; overflow-wrap: anywhere; }
 .copy .what { color: var(--ins); font-size: .875rem; font-weight: 600; }
 
+@media (max-width: 1000px) {
+    /* no room for both: the preview takes the place of the form */
+    .app.looking { grid-template-columns: 15rem minmax(0, 1fr); }
+    .app.looking > main { display: none; }
+}
 @media (max-width: 720px) {
+    .app.looking { grid-template-columns: minmax(0, 1fr); }
     .app { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
     nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: .4rem; }
     .offer { flex-direction: column; align-items: start; }

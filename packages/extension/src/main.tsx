@@ -1,17 +1,20 @@
 // The tooltip on GitHub's page, and the editor in its own tab: signing in, the list of content, the forms, and saving.
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
-import type { DataFile, Item } from '@iambriansreed/cdcm-core';
+import type { DataFile, Item, Problem } from '@iambriansreed/cdcm-core';
 import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
 import { filtersOf, groupsOf } from './sift.ts';
 import { BulkBar, CsvPage } from './bulk.tsx';
+import { CodePage, DESIGN, DesignPage } from './design.tsx';
+import { Preview } from './preview.tsx';
+import { pageFor } from './render.ts';
 import { FormPage, FormsPage } from './forms.tsx';
 import { AddressPage } from './address.tsx';
 import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
-import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
+import { codeName, humanize, isCode, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
 import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
 import { addressOf, backToThisTab, endGuide, forgetCode, gitHubTab, openEditor, openGitHub, openGuide } from './tabs.ts';
 import type { Values } from './write.ts';
@@ -237,6 +240,8 @@ type Place =
     | { at: 'csv'; type: string }
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
+    | { at: 'design' }
+    | { at: 'code'; path: string; /** the item the preview shows */ show?: string }
     | { at: 'forms' }
     | { at: 'form'; path: string }
     | { at: 'save' }
@@ -248,6 +253,7 @@ function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
     const item = model.site.items.find((item) => item.path === path || path.startsWith(`${item.path}/`));
     if (item) return { at: 'item', path: item.path };
+    if (model.canEditForms && path === DESIGN) return { at: 'design' };
     if (model.canEditForms && model.forms.some((form) => form.path === path)) return { at: 'form', path };
     if (model.site.data.some((file) => file.path === path && file.field)) return { at: 'data', path };
     const type = model.site.types.find(({ name }) => name === path.split('/')[0]) ?? typesOf(model)[0];
@@ -265,7 +271,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
         // a new website goes on to its address right away. They saw it in the form
         params.has('new') && !model.repo.isOnline ? { at: 'online' } : findStart(model)
     );
-    const [, setVersion] = useState(0);
+    const [version, setVersion] = useState(0);
     const refresh = () => setVersion((version) => version + 1);
     const waiting = useRef<{ timer: number; run: () => Promise<void> }>(null);
     const main = useRef<HTMLElement>(null);
@@ -328,13 +334,31 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     }, [isOnline, publishing.now?.since]);
 
     const { edits, canEditForms } = model;
-    const settings = model.site.data.filter((file) => file.field);
+    const settings = model.site.data.filter((file) => file.field && file.path !== DESIGN);
+
+    // on a small window the two would only get in each other's way
+    const [isLooking, setLooking] = useState(() => (localStorage.getItem('preview') ?? (window.innerWidth >= 1200 ? 'on' : 'off')) === 'on');
+    const look = (next: boolean) => {
+        setLooking(next);
+        localStorage.setItem('preview', next ? 'on' : 'off');
+    };
+    const typeOf = (layout: string) => model.site.types.find((type) => type.layout === layout)?.name;
+    const example = (layout: string) => {
+        const type = typeOf(layout);
+        return type === 'pages' ? undefined : model.site.items.filter((item) => item.type === type).sort((a, b) => nameOf(a).localeCompare(nameOf(b)))[0]?.path;
+    };
+    const page =
+        place.at === 'item' ? pageFor(model, { item: place.path })
+        : place.at === 'data' || place.at === 'design' ? '/'
+        : place.at === 'form' ? pageFor(model, { item: example(place.path) })
+        : place.at === 'code' ? pageFor(model, { item: place.show ?? example(place.path), type: place.path.match(/^([^_/]+)\/index\.html$/)?.[1] })
+        : undefined;
     const isAt = (at: Place['at'], key: string) =>
         (at === 'data' && place.at === 'data' && place.path === key) ||
         (at === 'list' && (((place.at === 'list' || place.at === 'csv') && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
 
     return (
-        <div class="app">
+        <div class={page && isLooking ? 'app looking' : 'app'}>
             <header>
                 <span class="mark" aria-hidden="true">+</span>
                 <strong>{String(title ?? model.repo.name)}</strong>
@@ -343,6 +367,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
                     {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
                 </button>
+                {page && <button type="button" class="toggle" aria-pressed={isLooking} onClick={() => look(!isLooking)}>Preview</button>}
                 {site && (
                     <a class="button plain" href={site + model.pathOnSite(place.at === 'item' ? { item: place.path } : place.at === 'list' ? { type: place.type } : undefined)} target="_blank" rel="noopener" title="Opens the published website in a new tab">View site</a>
                 )}
@@ -364,6 +389,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                     </button>
                 ))}
                 {(canEditForms || (model.repo.canManage && model.repo.isOnline)) && <hr />}
+                {canEditForms && <button type="button" aria-current={place.at === 'design' || place.at === 'code'} onClick={() => void go({ at: 'design' })}>Design</button>}
                 {canEditForms && <button type="button" aria-current={place.at === 'forms' || place.at === 'form'} onClick={() => void go({ at: 'forms' })}>Forms</button>}
                 {model.repo.canManage && model.repo.isOnline && (
                     <button type="button" aria-current={place.at === 'address'} onClick={() => void go({ at: 'address' })}>Web address</button>
@@ -389,7 +415,9 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
                 {place.at === 'forms' && <FormsPage model={model} onOpen={(path) => void go({ at: 'form', path })} />}
-                {place.at === 'form' && <FormPage key={place.path} model={model} path={place.path} later={later} flush={flush} refresh={refresh} onBack={() => void go({ at: 'forms' })} />}
+                {place.at === 'form' && <FormPage key={place.path} model={model} path={place.path} later={later} flush={flush} refresh={refresh} onBack={() => void go({ at: 'forms' })} onCode={(path) => void go({ at: 'code', path })} />}
+                {place.at === 'design' && <DesignPage model={model} later={later} refresh={refresh} onCode={(path) => void go({ at: 'code', path })} />}
+                {place.at === 'code' && <CodePage key={place.path} model={model} path={place.path} show={place.show ?? example(place.path) ?? 'pages/index.md'} later={later} flush={flush} refresh={refresh} onShow={(show) => setPlace({ ...place, show })} onBack={() => void go({ at: 'design' })} />}
                 {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={(commit, url) => publishing.start({ commit, url })} />}
                 {place.at === 'online' && (
                     <OnlinePage
@@ -415,6 +443,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                     />
                 )}
             </main>
+            {page && isLooking && <Preview model={model} page={page} place={'path' in place ? `${place.at} ${place.path}` : place.at} version={version} onEdit={(at) => void go(at.item ? { at: 'item', path: at.item } : { at: 'list', type: at.type! })} />}
         </div>
     );
 }
@@ -775,7 +804,7 @@ function DataPage({ model, path, later, refresh }: PageProps) {
 type SaveProps = { model: Model; go: Go; refresh: () => void; onSignOut: () => void; onPublish: (commit: string, url: string) => void };
 
 function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
-    const { edits, problems } = model;
+    const { edits } = model;
     const suggested = useMemo(() => {
         const [first] = edits;
         if (!first) return '';
@@ -812,7 +841,18 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
         }
     }
 
+    const [broken, setBroken] = useState<Problem[]>();
+    useEffect(() => {
+        let isCurrent = true;
+        // a layout with a mistake would stop the website from being published
+        void model.designProblems().then((found) => isCurrent && setBroken(found), () => isCurrent && setBroken([]));
+        return () => void (isCurrent = false);
+    }, [edits.length]);
+
+    const problems = [...model.problems, ...(broken ?? [])];
     const open = (path: string) => {
+        if (isCode(path) && (model.isCodeEdited(path) || !model.forms.some((form) => form.path === path))) return go({ at: 'code', path });
+        if (path === DESIGN && model.canEditForms) return go({ at: 'design' });
         if (model.forms.some((form) => form.path === path)) return go({ at: 'form', path });
         if (path.startsWith('_data/')) return go({ at: 'data', path });
         return model.site.items.some((item) => item.path === path) ? go({ at: 'item', path }) : undefined;
@@ -863,10 +903,11 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                             const top = problem.field?.split(/[.[]/)[0] ?? '';
                             const label = item ? labelOf(top, item.fields[top]) : '';
                             const form = model.forms.find((form) => form.path === problem.path);
-                            const at = item?.path ?? file?.path ?? form?.path;
+                            const code = isCode(problem.path) && problem.message.startsWith("can't be used");
+                            const at = code ? problem.path : (item?.path ?? file?.path ?? form?.path);
                             return (
                                 <li key={problem.path + problem.field + problem.message}>
-                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : file ? dataName(file) : `The form for ${form!.name}`}</button> : problem.path}
+                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{code ? `The design of ${codeName(problem.path)}` : item ? nameOf(item) : file ? dataName(file) : `The form for ${form!.name}`}</button> : problem.path}
                                     {': '}{label} {problem.message.replaceAll('`', '')}
                                 </li>
                             );
@@ -884,8 +925,8 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                         <textarea id="save-note" rows={3} value={note} onInput={(event) => setNote(event.currentTarget.value)} />
                     </div>
                     <div class="row">
-                        {canPublish && <button type="button" class="primary" disabled={busy || archived} onClick={() => void save('publish')}>Publish now</button>}
-                        <button type="button" class={canPublish ? '' : 'primary'} disabled={busy || archived} onClick={() => void save('suggest')}>
+                        {canPublish && <button type="button" class="primary" disabled={busy || archived || !broken} onClick={() => void save('publish')}>Publish now</button>}
+                        <button type="button" class={canPublish ? '' : 'primary'} disabled={busy || archived || !broken} onClick={() => void save('suggest')}>
                             {canPublish ? 'Suggest it instead' : 'Send suggestion'}
                         </button>
                         {busy && <span role="status">Sending to GitHub</span>}

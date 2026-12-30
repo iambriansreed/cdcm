@@ -41,6 +41,12 @@ Check several things in a list, or all of them, and a menu appears. There you ca
 
 **Spreadsheet** downloads a list as a CSV file, for Excel, Numbers or Google Sheets. Upload it again and you see what's new and what's different before anything changes. The file is read in your browser and isn't sent anywhere.
 
+### See it first
+
+The preview next to the form shows the page as it will look, and changes while you type. Links in it work, and it can show the page on a phone. **Preview**, at the top, hides it.
+
+![A person's page in the editor, with a preview of the page next to the form](../assets/shots/editor-preview.webp)
+
 ### Send it
 
 You can change several things and send them together. If something's missing, the editor says what and where before it lets you.
@@ -49,7 +55,7 @@ You can change several things and send them together. If something's missing, th
 
 If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead, and the editor shows how far it is until your change is live. Changes you haven't sent yet are kept in your browser.
 
-**View site**, at the top, opens the published website at the page you're editing. Changes show up there once they're published.
+**View site** opens the published website at the page you're editing. Changes show up there once they're published.
 
 ### Make a new website
 
@@ -62,6 +68,12 @@ A few things only work on GitHub's own pages, such as making an organization. Th
 ### Choose the boxes
 
 If it's your website, **Forms** at the side decides which boxes there are for a person, a talk or a setting, what goes in each, and which have to be filled in. A new box shows up on the website once the design uses it.
+
+### Change the design
+
+**Design** has the colors, the fonts, a logo, and what the home page shows in which order. If you know HTML, the same screen opens the code of every layout, with the preview next to it. The editor won't publish code that would break the website.
+
+![The Design screen, with light colors and another font in the preview](../assets/shots/editor-design.webp)
 
 ### Use your own domain
 

@@ -13,8 +13,7 @@ const SHOTS = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'cdcm-sho
 
 async function start({ canPublish, signedIn, scheme = 'light', width = 1280, height = 860 }) {
     const { FakeGitHub, readFolder } = await import('./fake-github.js');
-    const layouts = Object.entries(readFolder(`${ROOT}/themes/loom/_layouts`)).map(([name, data]) => [`_layouts/${name}`, data]);
-    const github = new FakeGitHub({ ...readFolder(`${ROOT}/template`), ...Object.fromEntries(layouts) }, { user: 'guest', canPublish });
+    const github = new FakeGitHub({ ...readFolder(`${ROOT}/template`), ...readFolder(`${ROOT}/themes/loom`) }, { user: 'guest', canPublish });
     const extension = path.join(HERE, '../dist');
     const context = await chromium.launchPersistentContext('', {
         channel: 'chromium',
@@ -132,7 +131,8 @@ async function guest() {
     await body.getByText('Nothing. Looms and yarn are provided.').click();
     await editor.keyboard.press('Control+End');
     await editor.keyboard.type(' Bring a friend.');
-    await editor.keyboard.press('Shift+Home');
+    // the whole paragraph, on however many lines it is
+    await body.getByText('Nothing. Looms and yarn are provided.').click({ clickCount: 3 });
     await editor.getByRole('button', { name: 'Bold' }).click();
     await shot(editor, 'text');
 
@@ -529,6 +529,84 @@ async function organization() {
     await context.close();
 }
 
+/** the website next to the form, its design, and the code */
+async function design() {
+    const { context, page, github, errors } = await start({ canPublish: true, signedIn: true, width: 1440, height: 900 });
+    const before = github.files();
+    await page.goto('https://github.com/owner/site/tree/main/people/anni-albers');
+    await page.waitForTimeout(1000);
+    const editor = await newTab(context, () => pressButton(page));
+    const nav = editor.getByRole('navigation');
+    const look = editor.frameLocator('iframe[title="Preview of the website"]');
+
+    // what they type shows up in it, and what it needs is there
+    await look.getByRole('heading', { name: 'Anni Albers' }).waitFor();
+    await editor.getByLabel('Name').fill('Anni A.');
+    await look.getByRole('heading', { name: 'Anni A.' }).waitFor();
+    assert.equal(await look.locator('body').evaluate((body) => document.fonts.check('16px Handjet') && getComputedStyle(body).backgroundColor), 'rgb(13, 42, 38)');
+    assert.match(await look.locator('.repeat').getAttribute('style'), /blob:|data:/);
+    await shot(editor, 'preview');
+    await look.locator('ul.talks a').first().click();
+    await look.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    await editor.getByRole('button', { name: 'Edit Start with the thread' }).click();
+    await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    await editor.getByRole('button', { name: 'Phone', exact: true }).click();
+    await shot(editor, 'preview-phone');
+    await editor.getByRole('button', { name: 'Computer' }).click();
+
+    // colors, fonts, and the order of the home page
+    await nav.getByRole('button', { name: 'Design' }).click();
+    await editor.locator('[id="field-design.background"]').fill('#f6efe0');
+    await editor.getByText(/hard to read/).waitFor();
+    await editor.locator('[id="field-design.text"]').fill('#201a12');
+    await editor.getByText(/hard to read/).waitFor({ state: 'detached' });
+    await editor.getByLabel('Headings').selectOption('Serif');
+    // timers don't run in a page without scripts, so this one asks again from outside
+    const ground = () => look.locator('body').evaluate((body) => getComputedStyle(body).backgroundColor);
+    for (let i = 0; i < 40 && (await ground()) !== 'rgb(246, 239, 224)'; i++) await editor.waitForTimeout(50);
+    assert.equal(await ground(), 'rgb(246, 239, 224)');
+    await shot(editor, 'design');
+    await editor.getByRole('button', { name: 'Move Schedule up' }).click();
+    await editor.getByRole('checkbox', { name: 'Sponsors' }).uncheck();
+    await look.locator('section h2').first().getByText('Schedule').waitFor();
+    assert.deepEqual(await look.locator('section h2').allTextContents(), ['Schedule', 'Speakers']);
+
+    // the code, with a mistake that would stop the website
+    await editor.getByRole('button', { name: 'One page in People' }).click();
+    const code = editor.locator('.cm-content');
+    await code.click();
+    await editor.keyboard.press('Control+Home');
+    await editor.keyboard.insertText('{% if %}');
+    await editor.waitForTimeout(700); await shot(editor, 'code-mistake');
+    await editor.getByRole('complementary').getByText(/The design of one page in People can't be used/).waitFor();
+    await shot(editor, 'code-mistake');
+    await editor.getByRole('button', { name: /^Save/ }).click();
+    await editor.getByRole('heading', { name: /^Fix this/ }).waitFor();
+    await editor.getByRole('alert').getByRole('button', { name: 'The design of one page in People' }).click();
+    await code.click();
+    await editor.keyboard.press('Control+Home');
+    for (let i = 0; i < 8; i++) await editor.keyboard.press('Delete');
+    await editor.keyboard.insertText('<p class="hello">Hello ');
+    await editor.getByLabel('Insert').selectOption({ label: 'Name' });
+    await editor.keyboard.insertText('</p>');
+    await look.locator('.hello', { hasText: 'Hello Anni A.' }).waitFor();
+    await editor.getByLabel('Show in the preview').selectOption({ label: 'Preview: Ray Eames' });
+    await look.locator('.hello', { hasText: 'Hello Ray Eames' }).waitFor();
+    await shot(editor, 'code');
+
+    await editor.getByRole('button', { name: /^Save/ }).click();
+    await editor.getByRole('button', { name: 'Publish now' }).click();
+    await editor.getByRole('heading', { name: 'Publishing' }).waitFor();
+    const after = github.files();
+    assert.deepEqual(Object.keys(after).filter((name) => before[name] !== after[name]).sort(), ['_data/design.json', '_layouts/people.html', 'pages/index.md', 'people/anni-albers/details.json']);
+    // the preview has no scripts, and Playwright's own are kept out of it too
+    errors.splice(0, errors.length, ...errors.filter((text) => !text.startsWith("Blocked script execution in 'about:srcdoc'")));
+    assert.equal(after['_layouts/people.html'], before['_layouts/people.html'].replace('---\n{% capture', '---\n<p class="hello">Hello {{ page.name }}</p>{% capture'));
+    assert.match(after['pages/index.md'], /show: \[Schedule, Speakers\]/);
+    assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
 /** which boxes a form has */
 async function forms() {
     const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
@@ -678,7 +756,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, bulk, forms, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, bulk, forms, design, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

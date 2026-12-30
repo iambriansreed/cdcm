@@ -1,0 +1,16 @@
+{%- comment -%} The colors and fonts from _data/design.json. Without them, style.css has its own {%- endcomment -%}
+{%- assign design = site.data.design -%}
+{%- if design -%}
+<style>
+    :root {
+        {% if design.background %}--ground: {{ design.background }}; --ground-deep: oklch(from {{ design.background }} min(l, .22) c h);{% endif %}
+        {% if design.text %}--text: {{ design.text }}; --text-soft: color-mix(in oklab, {{ design.text }} 80%, {{ design.background | default: '#0d2a26' }});{% endif %}
+        {% if design.highlight %}--weld: {{ design.highlight }};{% endif %}
+        {% if design.background != '#0d2a26' or design.highlight != '#edbb2d' %}--label: color-mix(in oklab, var(--weld) 45%, var(--text));{% endif %}
+        {% if design.edge %}--madder: {{ design.edge }};{% endif %}
+        {% if design.heading_font and design.heading_font != 'Handjet' %}--fit: .66;{% endif %}
+        {% if design.heading_font == 'Familjen Grotesk' %}--display: 'Familjen Grotesk', system-ui, sans-serif;{% elsif design.heading_font == 'Serif' %}--display: 'Iowan Old Style', Charter, Georgia, serif;{% elsif design.heading_font == 'System' %}--display: system-ui, sans-serif;{% endif %}
+        {% if design.text_font == 'Serif' %}--words: 'Iowan Old Style', Charter, Georgia, serif;{% elsif design.text_font == 'System' %}--words: system-ui, sans-serif;{% endif %}
+    }
+</style>
+{%- endif -%}
