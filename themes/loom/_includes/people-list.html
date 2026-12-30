@@ -19,7 +19,7 @@
     {% assign start = born | minus: low | times: 100.0 | divided_by: span | round: 2 %}
     {% assign width = died | minus: born | times: 100.0 | divided_by: span | round: 2 %}
     {% endif %}{% endif %}
-    <li class="y{{ forloop.index0 | modulo: 9 }}">
+    <li class="y{{ forloop.index0 | modulo: 11 }}">
         <div class="band-text">
             <h3><a href="{{ person.url }}">{{ person.name }}</a></h3>
             <p>{{ person.job }}{% if person.job and person.company %}, {% endif %}{{ person.company }}{% if person.years %}{% if person.job or person.company %}, {% endif %}{{ person.years }}{% endif %}</p>

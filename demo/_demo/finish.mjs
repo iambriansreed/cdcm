@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const [out, base = ''] = process.argv.slice(2);
-const themes = ['poster', 'drawing', 'loom'];
+const themes = ['loom', 'poster', 'drawing'];
 
 const style = `<style>
 .cdcm-bar{position:fixed;inset:auto 0 0;z-index:9999;display:flex;flex-wrap:wrap;gap:0 16px;align-items:center;justify-content:center;padding:4px 16px;background:#fff;color:#14181f;border-top:2px solid #14181f;font:600 15px/1.4 system-ui,sans-serif;letter-spacing:0}
@@ -45,5 +45,5 @@ for (const theme of themes) {
 fs.copyFileSync(path.join(out, themes[0], '404.html'), path.join(out, '404.html'));
 fs.writeFileSync(
     path.join(out, 'index.html'),
-    `<!doctype html><html lang="en"><meta charset="utf-8"><title>CDCM demo</title><meta http-equiv="refresh" content="0; url=${base}/poster/"><a href="${base}/poster/">See the demo</a></html>\n`
+    `<!doctype html><html lang="en"><meta charset="utf-8"><title>CDCM demo</title><meta http-equiv="refresh" content="0; url=${base}/${themes[0]}/"><a href="${base}/${themes[0]}/">See the demo</a></html>\n`
 );

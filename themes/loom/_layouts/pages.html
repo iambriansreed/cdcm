@@ -15,7 +15,10 @@ edit:
         <h1>{{ page.title }}</h1>
         <div class="hero-more">
             <p class="hero-when">{{ site.dates }}<br />{{ site.place }}</p>
-            <div class="hero-body">{{ page.body }}</div>
+            <div class="hero-body">
+                {{ page.body }}
+                {% if site.data.schedule.size > 0 %}<p class="hero-key">The cloth is the schedule. Each stripe down is a speaker, and each band across is a session.</p>{% endif %}
+            </div>
             {% if site.tickets %}<p class="hero-tickets"><a class="button" href="{{ site.tickets }}">Get tickets</a></p>{% endif %}
         </div>
     </div>

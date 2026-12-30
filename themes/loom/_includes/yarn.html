@@ -1,2 +1,2 @@
-{%- comment -%} The color of somebody's stripe: their place in the list of people, in a repeat of nine {%- endcomment -%}
-{%- for other in site.people -%}{%- if other.url == include.person.url -%}y{{ forloop.index0 | modulo: 9 }}{%- endif -%}{%- endfor -%}
+{%- comment -%} The color of somebody's stripe: their place in the list of people, in a repeat of eleven {%- endcomment -%}
+{%- for other in site.people -%}{%- if other.url == include.person.url -%}y{{ forloop.index0 | modulo: 11 }}{%- endif -%}{%- endfor -%}

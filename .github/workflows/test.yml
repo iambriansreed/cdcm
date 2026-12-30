@@ -26,5 +26,5 @@ jobs:
               uses: ./
               with:
                   folder: template
-                  theme: ../themes/poster
+                  theme: ../themes/loom
                   base-path: /my-website
