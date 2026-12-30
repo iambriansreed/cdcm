@@ -17,7 +17,7 @@ It isn't in the Chrome Web Store yet, so for now you add it by hand. This takes 
 
 ## Use it
 
-Go to the repo of any CDCM website, such as [the demo](https://github.com/iambriansreed/cdcm-demo), and press **Edit this website** at the bottom right. The editor opens in its own tab, so the repo stays where it was.
+Go to the repo of any CDCM website, such as [the demo](https://github.com/iambriansreed/cdcm-demo), and press **Edit this website** at the bottom right. The editor opens in its own tab, so the repo stays where it was. The CDCM icon in Chrome's toolbar does the same, and tells you when there's nothing to edit.
 
 The first time, it asks you to connect your GitHub account. GitHub wants a short code for that, and the extension shows it right next to the boxes, with a button to copy it.
 

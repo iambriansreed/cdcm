@@ -1,6 +1,6 @@
 {
     "name": "@iambriansreed/cdcm-extension",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "private": true,
     "description": "A Chrome extension that edits CDCM websites on github.com",
     "type": "module",

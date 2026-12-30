@@ -10,15 +10,17 @@ export async function openEditor(target: Target, reuse?: number) {
     const contexts = await chrome.runtime.getContexts({ contextTypes: ['TAB' as chrome.runtime.ContextType] });
     const open = contexts.find(({ documentUrl, frameId }) => frameId === 0 && documentUrl && new URL(documentUrl).searchParams.get('repo') === target.repo);
     if (open) {
-        await chrome.tabs.update(open.tabId, { active: true });
-        await chrome.windows.update(open.windowId, { focused: true });
         await chrome.runtime.sendMessage({ cdcm: 'go', ...target }).catch(() => {});
         if (reuse !== undefined) await chrome.tabs.remove(reuse);
+        // last, because the bubble at the icon stops running when it loses the focus
+        await chrome.windows.update(open.windowId, { focused: true });
+        await chrome.tabs.update(open.tabId, { active: true });
         return;
     }
     if (reuse !== undefined) await chrome.tabs.update(reuse, { url: addressOf(target), active: true });
     else {
-        const here = await chrome.tabs.getCurrent();
+        // the bubble at the icon isn't in a tab
+        const here = (await chrome.tabs.getCurrent()) ?? (await chrome.tabs.query({ active: true, currentWindow: true }))[0];
         await chrome.tabs.create({ url: addressOf(target), ...(here && { openerTabId: here.id, index: here.index + 1 }) });
     }
 }

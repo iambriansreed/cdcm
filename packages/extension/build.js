@@ -10,7 +10,7 @@ const manifest = JSON.parse(fs.readFileSync('public/manifest.json', 'utf-8'));
 fs.writeFileSync('dist/manifest.json', JSON.stringify({ ...manifest, version }, null, 4) + '\n');
 
 await build({
-    entryPoints: { editor: 'src/main.tsx', content: 'src/content.ts', background: 'src/background.ts' },
+    entryPoints: { editor: 'src/main.tsx', content: 'src/content.ts', background: 'src/background.ts', popup: 'src/popup.tsx' },
     outdir: 'dist',
     bundle: true,
     minify: true,

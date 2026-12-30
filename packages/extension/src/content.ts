@@ -1,47 +1,8 @@
 // Runs on github.com. Puts an "Edit this website" button on repos that hold a
 // CDCM website. The editor opens in its own tab.
 import { showCode } from './code.ts';
+import { isWebsite, placeOf, type Place } from './place.ts';
 import { closeTooltip, openTooltip } from './tooltip.ts';
-
-/** the first part of addresses that are GitHub's own pages, not people */
-const NOT_OWNERS = /^(settings|orgs|marketplace|topics|collections|sponsors|login|notifications|search|features|apps|new|explore|about|codespaces|pulls|issues|enterprise|users|organizations|trending|stars|dashboard)$/;
-
-type Place = { repo: string; path: string; editing: boolean };
-
-function placeOf(url: URL): Place | undefined {
-    const [owner, name, view, , ...rest] = url.pathname.split('/').filter(Boolean).map(safeDecode);
-    if (!owner || !name || NOT_OWNERS.test(owner)) return;
-    if (view && !['tree', 'blob', 'edit', 'pull', 'pulls', 'issues', 'actions', 'settings'].includes(view)) return;
-    const inFiles = ['tree', 'blob', 'edit'].includes(view ?? '');
-    return { repo: `${owner}/${name}`, path: inFiles ? rest.join('/') : '', editing: view === 'edit' };
-}
-
-function safeDecode(part: string) {
-    try {
-        return decodeURIComponent(part);
-    } catch {
-        return part;
-    }
-}
-
-/** a website is a folder with these settings in it: the repo itself, or a folder around the open file */
-const known = new Map<string, Promise<boolean>>();
-function hasWebsite(repo: string, folder: string) {
-    const file = [...folder.split('/').filter(Boolean), '_data', 'site.json'].map(encodeURIComponent).join('/');
-    const url = `https://github.com/${repo}/blob/HEAD/${file}`;
-    let answer = known.get(url);
-    if (!answer) {
-        answer = fetch(url, { method: 'HEAD' }).then(({ ok }) => ok, () => false);
-        known.set(url, answer);
-    }
-    return answer;
-}
-
-async function isWebsite({ repo, path }: Place) {
-    const parts = path.split('/').filter(Boolean).slice(0, 3);
-    const folders = ['', ...parts.map((_, i) => parts.slice(0, i + 1).join('/'))];
-    return (await Promise.all(folders.map((folder) => hasWebsite(repo, folder)))).includes(true);
-}
 
 // ---------- the button ----------
 

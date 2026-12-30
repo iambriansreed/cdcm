@@ -152,6 +152,9 @@ input.search { display: block; margin-bottom: 1rem; }
 .tooltip { position: relative; padding: 1.1rem 1.25rem 1.25rem; font-size: .9375rem; }
 .tooltip h1 { font-size: 1.1875rem; margin: 0 2rem .4rem 0; }
 .tooltip p { margin-bottom: .8rem; }
+.tooltip .only { margin: 0; }
+.popup-page { width: 320px; height: auto; }
+html:has(.popup-page) { height: auto; }
 .leave { position: absolute; top: .5rem; right: .5rem; }
 .tooltip .fine { font-size: .8125rem; margin: .8rem 0 0; }
 .tooltip .signin-code { font-size: 1.6rem; margin: .2rem 0 .8rem; }

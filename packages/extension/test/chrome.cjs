@@ -51,7 +51,7 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
     context.on('weberror', (event) => errors.push(event.error().message));
     if (process.env.LOG) context.on('console', (message) => console.log(message.text()));
     context.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    return { context, page, github, errors, typeCode: () => (codeTyped = true), tooltip: page.frameLocator('iframe[title="CDCM"]') };
+    return { context, page, worker, github, errors, typeCode: () => (codeTyped = true), tooltip: page.frameLocator('iframe[title="CDCM"]') };
 }
 
 // like GitHub's page: eight boxes, and a paste in the first one fills them all
@@ -190,6 +190,49 @@ async function visits() {
     await context.close();
 }
 
+/** the icon in Chrome's toolbar. Playwright can't see its bubble, so the same page runs in a tab behind the others */
+async function icon() {
+    const { context, page, worker, errors } = await start({ canPublish: true });
+    const press = () => worker.evaluate(() => void chrome.tabs.create({ url: 'popup.html', active: false }));
+    for (const [where, words, name] of [
+        ['data:text/html,page', 'Nothing to edit here', 'icon-elsewhere'],
+        ['https://github.com/owner/other', "This repo isn't supported", 'icon-other-repo'],
+    ]) {
+        await page.goto(where);
+        const popup = await newTab(context, press);
+        await popup.getByRole('heading', { name: words }).waitFor();
+        await popup.setViewportSize({ width: 320, height: 170 });
+        await shot(popup, name);
+        assert.equal(page.url(), where, 'they stay where they are');
+        await popup.close();
+    }
+
+    const talk = 'https://github.com/owner/site/blob/main/talks/start-with-the-thread.md';
+    const connect = { name: 'Connect to GitHub' };
+    await page.goto(talk);
+    await page.waitForTimeout(1000);
+    await press();
+    await page.frameLocator('iframe[title="CDCM"]').getByRole('button', connect).waitFor();
+
+    // a page that was open before the extension was added, so nothing of it runs there
+    const editorOpens = () => context.waitForEvent('page', { predicate: (tab) => tab.url().includes('editor.html') });
+    let opening = editorOpens();
+    await context.addInitScript(() => {
+        if (location.pathname === '/popup.html') chrome.tabs.sendMessage = () => Promise.reject(new Error('nobody there'));
+    });
+    await press();
+    const signIn = await opening;
+    await signIn.getByRole('button', connect).waitFor();
+    await signIn.close();
+
+    await worker.evaluate(() => chrome.storage.local.set({ signIn: { token: 't' } }));
+    opening = editorOpens();
+    await press();
+    await (await opening).getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    assert.deepEqual(errors.filter((text) => !/404|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
 async function owner() {
     const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
     await page.goto('https://github.com/owner/site');
@@ -256,7 +299,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, owner, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);
