@@ -529,6 +529,95 @@ async function organization() {
     await context.close();
 }
 
+/** many things at once */
+async function bulk() {
+    const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+    const before = github.files();
+    await page.goto('https://github.com/owner/site/tree/main/talks');
+    await page.waitForTimeout(1000);
+    const editor = await newTab(context, () => pressButton(page));
+    await editor.getByRole('button', { name: 'Select' }).click();
+    const boxes = editor.locator('.items').getByRole('checkbox');
+    await boxes.nth(0).check();
+    await boxes.nth(2).click({ modifiers: ['Shift'] });
+    await editor.getByText('3 selected').waitFor();
+    await editor.getByRole('button', { name: 'Change', exact: true }).click();
+    await editor.getByLabel('What should change?').selectOption({ label: 'Speakers' });
+    await editor.locator('#field-bulk-speakers').selectOption({ label: 'Brian Reed' });
+    await shot(editor, 'bulk-change');
+    await editor.getByRole('button', { name: 'Change 3 things' }).click();
+    await editor.getByText('0 selected').waitFor();
+    assert.equal(await editor.locator('.items .badge', { hasText: 'Changed' }).count(), 3);
+    // all of them, and back again
+    const all = editor.getByRole('checkbox', { name: /^Select all/ });
+    await editor.getByLabel('Show').selectOption('changed');
+    await editor.getByRole('checkbox', { name: 'Select all 3' }).check();
+    await editor.getByText('3 selected').waitFor();
+    await editor.getByRole('button', { name: 'Undo changes' }).click();
+    await editor.getByText('No changes yet').waitFor();
+    await editor.getByRole('checkbox', { name: 'Select all 9' }).check();
+    await editor.getByText('9 selected').waitFor();
+    await editor.getByRole('button', { name: 'Replace text' }).click();
+    await editor.getByLabel('Find').fill('Start with the');
+    await editor.getByLabel('Replace with').fill('Begin with the');
+    await editor.getByText('Found once in Start with the thread.').waitFor();
+    await shot(editor, 'bulk-replace');
+    await editor.getByRole('button', { name: 'Replace in 1 thing' }).click();
+    await editor.getByText('0 selected').waitFor();
+    await boxes.nth(0).check();
+    await editor.getByText('1 selected').waitFor();
+    assert.equal(await all.evaluate((box) => box.indeterminate), true);
+    await editor.getByRole('button', { name: 'Duplicate' }).click();
+    await editor.locator('.items').getByText('(copy)').waitFor();
+    await all.check();
+    await editor.getByRole('button', { name: 'Undo changes' }).click();
+    await editor.getByText('No changes yet').waitFor();
+    await editor.getByRole('button', { name: 'Done' }).click();
+
+    // somebody a talk needs
+    await editor.getByRole('navigation').getByRole('button', { name: 'People' }).click();
+    await editor.getByRole('button', { name: 'Select' }).click();
+    await editor.locator('.items').getByRole('checkbox', { name: 'Anni Albers' }).check();
+    await editor.getByRole('button', { name: 'Remove', exact: true }).click();
+    await editor.getByText(/refers? to it/).waitFor();
+    await shot(editor, 'bulk-remove');
+    await editor.getByRole('button', { name: 'Keep it' }).click();
+
+    // sponsors go
+    await editor.getByRole('navigation').getByRole('button', { name: 'Sponsors' }).click();
+    await editor.getByRole('button', { name: 'Select' }).click();
+    await all.check();
+    await shot(editor, 'bulk-all');
+    await editor.getByRole('button', { name: 'Remove', exact: true }).click();
+    await editor.getByRole('button', { name: /^Remove \d/ }).click();
+    await editor.getByText('Nothing here yet.').waitFor();
+    await editor.getByRole('button', { name: /^Save/ }).click();
+    await editor.getByRole('button', { name: 'Undo all' }).click();
+    await editor.getByRole('alert').getByRole('button', { name: 'Undo all' }).click();
+    await editor.getByText('There are no changes to save.').waitFor();
+
+    // there and back
+    await editor.getByRole('navigation').getByRole('button', { name: 'Talks' }).click();
+    await editor.getByRole('button', { name: 'Spreadsheet' }).click();
+    await shot(editor, 'csv');
+    const [file] = await Promise.all([editor.waitForEvent('download'), editor.getByRole('button', { name: 'Download CSV' }).click()]);
+    assert.equal(file.suggestedFilename(), 'talks.csv');
+    const text = fs.readFileSync(await file.path(), 'utf8');
+    const edited = text.replace('Start with the thread', 'Start with a thread') + ',A talk from a sheet,Brian Reed,Talk,Short.\r\n,,,,No name\r\n';
+    await editor.locator('input[type=file]').setInputFiles({ name: 'talks.csv', mimeType: 'text/csv', buffer: Buffer.from(edited) });
+    await editor.getByRole('heading', { name: /1 new, 1 changed, \d+ the same, 1 skipped/ }).waitFor();
+    await shot(editor, 'csv-preview');
+    await editor.getByRole('button', { name: 'Use these 2 rows' }).click();
+    await editor.getByRole('button', { name: /A talk from a sheet/ }).waitFor();
+    await editor.getByRole('button', { name: 'Save 2 changes' }).click();
+    await editor.getByRole('button', { name: 'Publish now' }).click();
+    await editor.getByRole('heading', { name: 'Publishing' }).waitFor();
+    const after = github.files();
+    assert.deepEqual(Object.keys(after).filter((name) => before[name] !== after[name]).sort(), ['talks/a-talk-from-a-sheet.md', 'talks/start-with-the-thread.md']);
+    assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
         const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
@@ -544,7 +633,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, bulk, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

@@ -42,6 +42,12 @@ export const slugify = (text: string) =>
         .slice(0, 60)
         .replace(/-$/, '');
 
+function toBase64(bytes: Uint8Array) {
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(text);
+}
+
 /** the folders of a repo that hold a website */
 export const websitesIn = (snapshot: Snapshot) =>
     snapshot.files
@@ -166,6 +172,17 @@ export class Model {
 
     /** write an item's values to its files */
     async editItem(item: Item, values: Values) {
+        this.#write(item, values);
+        await this.#changed();
+    }
+
+    /** the same for many, which checks the website once */
+    async editItems(edits: { item: Item; values: Values }[]) {
+        for (const { item, values } of edits) this.#write(item, values);
+        await this.#changed();
+    }
+
+    #write(item: Item, values: Values) {
         const files = new Map<string, Values>();
         for (const [name, field] of Object.entries(item.fields)) {
             const file = item.sources[name]!;
@@ -191,7 +208,6 @@ export class Model {
                 else this.#set(file, { text: writeJson(old, merged) });
             }
         }
-        await this.#changed();
     }
 
     #restore(path: string) {
@@ -205,6 +221,26 @@ export class Model {
 
     /** add an item stored the way the others in its folder are. Returns its path */
     async addItem(type: string, name: string): Promise<string> {
+        const [path] = this.#create(type, [{ name }]);
+        await this.#changed();
+        return path!;
+    }
+
+    /** what a spreadsheet says. See csv.ts */
+    async importRows(type: string, rows: { item?: Item; name: string; id?: string; values: Values }[]) {
+        const fresh = rows.filter(({ item }) => !item);
+        const paths = this.#create(type, fresh);
+        // where a new one keeps its values is known once it's there
+        if (fresh.length) this.site = await this.#parse(this.changes);
+        const added = new Map(fresh.map((row, i) => [row, this.site.items.find(({ path }) => path === paths[i])]));
+        for (const row of rows) {
+            const item = row.item ?? added.get(row);
+            if (item) this.#write(item, { ...item.values, ...row.values });
+        }
+        await this.#changed();
+    }
+
+    #create(type: string, wanted: { name: string; id?: string }[]): string[] {
         const { fields } = this.site.types.find((other) => other.name === type)!;
         const others = this.site.items.filter((item) => item.type === type);
         const inFolders = others.length
@@ -215,18 +251,20 @@ export class Model {
         const taken = new Set(others.map(({ id }) => id.toLowerCase()));
         // these names mean something else in a content folder
         for (const word of ['index', 'layout', 'readme']) taken.add(word);
-        const slug = slugify(name) || 'new';
-        let id = slug;
-        for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
-
         const key = fields.title ? 'title' : fields.name ? 'name' : undefined;
-        const values = key ? { [key]: name } : {};
-        const path = `${type}/${id}`;
-        if (inFolders) this.#set(`${path}/details.json`, { text: writeJson('', values) });
-        else if (kind === 'json') this.#set(`${path}.json`, { text: writeJson('', values) });
-        else this.#set(`${path}.md`, { text: writePage('', values) || '\n' });
-        await this.#changed();
-        return inFolders ? path : `${path}.${kind}`;
+        return wanted.map(({ name, id: chosen }) => {
+            const slug = chosen || slugify(name) || 'new';
+            let id = slug;
+            for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+            taken.add(id);
+
+            const values = key ? { [key]: name } : {};
+            const path = `${type}/${id}`;
+            if (inFolders) this.#set(`${path}/details.json`, { text: writeJson('', values) });
+            else if (kind === 'json') this.#set(`${path}.json`, { text: writeJson('', values) });
+            else this.#set(`${path}.md`, { text: writePage('', values) || '\n' });
+            return inFolders ? path : `${path}.${kind}`;
+        });
     }
 
     #filesOf(item: Item) {
@@ -234,14 +272,59 @@ export class Model {
         return all.filter((path) => path === item.path || path.startsWith(`${item.path}/`));
     }
 
-    async removeItem(item: Item) {
-        for (const path of this.#filesOf(item)) this.#set(path, { remove: true });
+    async removeItems(items: Item[]) {
+        for (const item of items) for (const path of this.#filesOf(item)) this.#set(path, { remove: true });
         await this.#changed();
     }
 
-    async undo(path: string) {
+    /** copies next to the originals, with their pictures */
+    async duplicate(items: Item[]) {
+        const copies: { path: string; name: string; item: Item }[] = [];
+        for (const item of items) {
+            const extension = item.path.match(/\.[^/.]+$/)?.[0] ?? '';
+            const stem = `${item.path.slice(0, item.path.length - extension.length)}-copy`;
+            const isTaken = (path: string) => [...this.#files.keys(), ...this.changes.keys()].some((file) => file === path || file.startsWith(`${path}/`));
+            let path = stem + extension;
+            for (let n = 2; isTaken(path); n++) path = `${stem}-${n}${extension}`;
+            for (const file of this.#filesOf(item)) {
+                const change = this.changes.get(file);
+                if (change?.remove) continue;
+                const to = path + file.slice(item.path.length);
+                if (change?.base64) this.#set(to, { base64: change.base64 });
+                else if (change || this.#texts.has(this.#files.get(file)!.sha)) this.#set(to, { text: change?.text ?? this.#original(file) });
+                else this.#set(to, { base64: toBase64(await this.github.bytes(this.repo, this.#files.get(file)!.sha)) });
+            }
+            copies.push({ path, name: `${nameOf(item)} (copy)`, item });
+        }
+        this.site = await this.#parse(this.changes);
+        for (const { path, name, item } of copies) {
+            const copy = this.site.items.find((other) => other.path === path);
+            const key = item.fields.title ? 'title' : item.fields.name ? 'name' : undefined;
+            if (!copy || !key) continue;
+            // two pages can't have one address
+            this.#write(copy, { ...copy.values, [key]: name, ...(copy.fields.slug && { slug: undefined }) });
+        }
+        await this.#changed();
+    }
+
+    /** the names of whatever refers to these, and would point to nothing without them */
+    mentionsOf(items: Item[]): string[] {
+        const isThere = (value: unknown, field: Field | undefined): boolean => {
+            if (!field || isBlank(value)) return false;
+            if (field.type === 'reference')
+                return [value].flat().some((entry) => items.some((item) => item.type === field.to && (item.id === entry || item.values.slug === entry)));
+            if (!field.fields) return false;
+            return [value].flat().some((group) => Object.entries(field.fields!).some(([name, inner]) => isThere((group as Values)?.[name], inner)));
+        };
+        return [
+            ...this.site.items.filter((item) => !items.includes(item) && Object.entries(item.fields).some(([name, field]) => isThere(item.values[name], field))).map(nameOf),
+            ...this.site.data.filter(({ value, field }) => isThere(value, field)).map(({ name, field }) => labelOf(name, field)),
+        ];
+    }
+
+    async undo(...paths: string[]) {
         for (const file of [...this.changes.keys()])
-            if (file === path || file.startsWith(`${path}/`)) this.changes.delete(file);
+            if (paths.some((path) => file === path || file.startsWith(`${path}/`))) this.changes.delete(file);
         await this.#changed();
     }
 

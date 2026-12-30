@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
 import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
+import { filtersOf, groupsOf } from './sift.ts';
+import { BulkBar, CsvPage } from './bulk.tsx';
 import { AddressPage } from './address.tsx';
 import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
@@ -231,6 +233,7 @@ function Loader({ onSignOut }: { onSignOut: () => void }) {
 
 type Place =
     | { at: 'list'; type: string }
+    | { at: 'csv'; type: string }
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
     | { at: 'save' }
@@ -324,7 +327,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     const settings = model.site.data.filter((file) => file.field);
     const isAt = (at: Place['at'], key: string) =>
         (at === 'data' && place.at === 'data' && place.path === key) ||
-        (at === 'list' && ((place.at === 'list' && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
+        (at === 'list' && (((place.at === 'list' || place.at === 'csv') && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
 
     return (
         <div class="app">
@@ -379,6 +382,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                     </div>
                 )}
                 {place.at === 'list' && <List key={place.type} model={model} type={place.type} go={go} refresh={refresh} />}
+                {place.at === 'csv' && <CsvPage key={place.type} model={model} type={place.type} refresh={refresh} onBack={() => void go({ at: 'list', type: place.type })} onDone={() => void go({ at: 'list', type: place.type })} />}
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
                 {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={(commit, url) => publishing.start({ commit, url })} />}
@@ -577,16 +581,36 @@ type Go = (place: Place) => Promise<void>;
 
 function List({ model, type, go, refresh }: { model: Model; type: string; go: Go; refresh: () => void }) {
     const [search, setSearch] = useState('');
+    const [show, setShow] = useState('');
     const [adding, setAdding] = useState<string>();
+    /** the ones they checked, once they want to do something with several */
+    const [picked, setPicked] = useState<Set<string>>();
+    const lastPicked = useRef(0);
     const found = model.site.types.find(({ name }) => name === type);
     if (!found) return <p>There's nothing to edit here yet.</p>;
 
     const picture = Object.entries(found.fields).find(([, field]) => field.type === 'image')?.[0];
-    const items = model.site.items
-        .filter((item) => item.type === type && nameOf(item).toLowerCase().includes(search.toLowerCase()))
-        .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const states = new Map(model.edits.map((edit) => [edit.path, edit.what]));
+    const filters = filtersOf(model.site, type, states);
+    const filter = filters.find(({ key }) => key === show);
+    // or it would come back by itself after the next change
+    if (show && !filter) setShow('');
+    const items = model.site.items
+        .filter((item) => item.type === type && (!filter || filter.fits(item)) && nameOf(item).toLowerCase().includes(search.toLowerCase()))
+        .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const count = model.site.items.filter((item) => item.type === type).length;
+
+    /** with shift, everything between the last one and this one too */
+    function pick(index: number, isShift: boolean) {
+        const isOn = !picked!.has(items[index]!.path);
+        const [from, to] = isShift ? [Math.min(index, lastPicked.current), Math.max(index, lastPicked.current)] : [index, index];
+        const next = new Set(picked);
+        for (const { path } of items.slice(from, to + 1)) isOn ? next.add(path) : next.delete(path);
+        lastPicked.current = index;
+        setPicked(next);
+    }
+    // a search can hide some of them. Those stay out of it
+    const chosen = picked ? items.filter(({ path }) => picked.has(path)) : [];
 
     async function add(event: Event) {
         event.preventDefault();
@@ -600,7 +624,13 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
         <>
             <div class="heading">
                 <h1>{humanize(type)}</h1>
-                {adding === undefined && <button type="button" onClick={() => setAdding('')}>Add new</button>}
+                {adding === undefined && !picked && (
+                    <div class="row">
+                        {count > 1 && <button type="button" class="quiet" onClick={() => setPicked(new Set())}>Select</button>}
+                        <button type="button" class="quiet" onClick={() => void go({ at: 'csv', type })}>Spreadsheet</button>
+                        <button type="button" onClick={() => setAdding('')}>Add new</button>
+                    </div>
+                )}
             </div>
             {adding !== undefined && (
                 <form class="adding" onSubmit={(event) => void add(event)}>
@@ -612,22 +642,49 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
                     </div>
                 </form>
             )}
-            {count > 8 && (
-                <input type="search" class="search" aria-label={`Search ${humanize(type)}`} placeholder="Search" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />
+            {(count > 8 || (count > 1 && filters.length > 0)) && (
+                <div class="row sift">
+                    {count > 8 && <input type="search" class="search" aria-label={`Search ${humanize(type)}`} placeholder="Search" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />}
+                    {filters.length > 0 && (
+                        <select aria-label="Show" value={filter ? show : ''} onChange={(event) => setShow(event.currentTarget.value)}>
+                            <option value="">Show everything</option>
+                            {groupsOf(filters).map(({ group, filters }) => {
+                                const options = filters.map(({ key, label, count }) => <option key={key} value={key}>{label} ({count})</option>);
+                                return group ? <optgroup key={group} label={group}>{options}</optgroup> : options;
+                            })}
+                        </select>
+                    )}
+                </div>
+            )}
+            {picked && (
+                <BulkBar model={model} type={type} chosen={chosen} shown={items.length} refresh={refresh}
+                    onAll={() => setPicked(new Set([...picked, ...items.map(({ path }) => path)]))} onNone={() => setPicked(new Set())} onDone={() => setPicked(undefined)} />
             )}
             <ul class="items">
-                {items.map((item) => (
-                    <li key={item.path}>
-                        <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>
+                {items.map((item, index) => {
+                    const row = (
+                        <>
                             {picture && <Thumbnail model={model} path={typeof item.values[picture] === 'string' ? (item.values[picture] as string).replace(/^\//, '') : undefined} />}
                             <span class="name">{nameOf(item)}</span>
                             {model.problemsOf(item.path).length > 0 && <span class="badge bad">Fix this</span>}
                             {states.has(item.path) && <span class="badge">{states.get(item.path)}</span>}
-                        </button>
-                    </li>
-                ))}
+                        </>
+                    );
+                    return (
+                        <li key={item.path}>
+                            {picked ? (
+                                <label class="pick">
+                                    <input type="checkbox" checked={picked.has(item.path)} onClick={(event) => pick(index, event.shiftKey)} />
+                                    {row}
+                                </label>
+                            ) : (
+                                <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>{row}</button>
+                            )}
+                        </li>
+                    );
+                })}
             </ul>
-            {items.length === 0 && <p>{search ? `Nothing matches "${search}".` : 'Nothing here yet.'}</p>}
+            {items.length === 0 && <p>{search || filter ? 'Nothing matches.' : 'Nothing here yet.'}</p>}
         </>
     );
 }
@@ -659,7 +716,7 @@ function ItemPage({ model, path, go, later, flush, refresh }: PageProps & { go: 
     }
     async function remove() {
         await flush();
-        await model.removeItem(item!);
+        await model.removeItems([item!]);
         refresh();
         await go({ at: 'list', type: item!.type });
     }
@@ -732,6 +789,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState<Error>();
     const [saved, setSaved] = useState<Saved>();
+    const [undoing, setUndoing] = useState(false);
     const { canPublish, archived } = model.repo;
     const top = useRef<HTMLHeadingElement>(null);
     useEffect(() => void (model.checked = true), []);
@@ -774,7 +832,17 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
 
     return (
         <>
-            <div class="heading"><h1>Save your changes</h1></div>
+            <div class="heading">
+                <h1>Save your changes</h1>
+                {edits.length > 1 && !undoing && <button type="button" class="quiet" onClick={() => setUndoing(true)}>Undo all</button>}
+            </div>
+            {undoing && (
+                <div class="note offer" role="alert">
+                    <p>All {edits.length} changes go away, and the website stays as it is.</p>
+                    <button type="button" class="bad" onClick={() => void model.undoAll().then(() => { setUndoing(false); refresh(); })}>Undo all</button>
+                    <button type="button" onClick={() => setUndoing(false)}>Keep them</button>
+                </div>
+            )}
             <ul class="items">
                 {edits.map((edit) => (
                     <li key={edit.path} class="row">

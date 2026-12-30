@@ -87,7 +87,9 @@ nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5re
 .thumbnail img { width: 100%; height: 100%; object-fit: contain; }
 .badge { background: var(--ins-ground); color: var(--ins); font-size: .8125rem; font-weight: 700; padding: .1rem .5rem; border-radius: 4px; flex: none; }
 .badge.bad { background: var(--del-ground); color: var(--del); }
-input.search { display: block; margin-bottom: 1rem; }
+.sift { margin-bottom: 1rem; }
+.sift .search { flex: 2; min-width: 0; }
+.sift select { flex: 1; min-width: 0; }
 .adding { background: var(--side); padding: 1rem; border-radius: var(--radius); margin-bottom: 1.5rem; }
 
 /* forms */
@@ -226,3 +228,21 @@ a.button { background: var(--ins); color: var(--on-button); border-radius: var(-
 a.plain { background: transparent; border: 1px solid var(--edge); color: inherit; padding: .5rem .9rem; flex: none; }
 a.github { color: inherit; flex: none; border-radius: var(--radius); }
 a.plain:hover, a.github:hover { background: var(--side); }
+
+/* several at once */
+.pick { display: flex; align-items: center; gap: .9rem; padding: .7rem .5rem; cursor: pointer; }
+.pick:has(:checked) { background: var(--ins-ground); }
+.bulk { position: sticky; top: -2rem; z-index: 2; background: var(--background); border: 1px solid var(--edge); border-radius: var(--radius); padding: .6rem .75rem; margin-bottom: 1rem; }
+.bulk > .row { flex-wrap: wrap; gap: .5rem .75rem; }
+.bulk .acts { margin-top: .6rem; }
+.bulk .all { margin: 0; font-weight: 700; }
+.bulk .panel { border-top: 1px solid var(--line); margin-top: .6rem; padding: 1rem 0 .4rem; }
+.bulk .panel .field { margin-bottom: 1rem; }
+.bulk .mistake { margin: 0 0 1rem; }
+.how { margin-bottom: 1rem; }
+h2.next { margin-top: 2rem; }
+.preview h2 { outline: none; }
+.preview .actions { margin: 1.25rem 0 .75rem; }
+.preview .problems, .preview .note { margin-bottom: 1rem; }
+.planned { display: flex; align-items: center; gap: .9rem; padding: .6rem .5rem; }
+.planned small { display: block; color: var(--muted); font-size: .875rem; }

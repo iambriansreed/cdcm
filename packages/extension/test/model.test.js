@@ -108,7 +108,7 @@ test('a new picture replaces one of another kind, and undo brings it back', asyn
 
 test('removing somebody a talk needs is a mistake', async () => {
     const model = await open(new FakeGitHub(conference()));
-    await model.removeItem(find(model, 'people/anni-albers'));
+    await model.removeItems([find(model, 'people/anni-albers')]);
     assert.deepEqual(model.edits.map(({ what, name }) => [what, name]), [['Removed', 'Anni Albers']]);
     assert.ok(model.problems.some(({ path }) => path === 'talks/start-with-the-thread.md'));
 });
