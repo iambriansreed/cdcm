@@ -3,8 +3,15 @@ import { isRecord, parseHeader, parseJson, parseYaml } from './header.js';
 import { ContentType, DataFile, Field, Fields, Item, Problem, Site, Source } from './types.js';
 import { isEmpty, validateValue, validateValues } from './validate.js';
 
-const LAYOUT = /^([^._/][^/]*)\/layout\.html$/;
-const OUTER_LAYOUT = '_layouts/layout.html';
+const OWN_LAYOUT = /^[^._/][^/]*\/layout\.html$/;
+const SHARED_LAYOUT = /^_layouts\/([^/]+)\.html$/;
+const MAIN_LAYOUT = '_layouts/index.html';
+
+/** a file in a content folder, or in an item's own folder */
+const CONTENT = /^[^/]+\/([^/]+\/)?[^/]+\.(md|html|json)$/;
+
+/** the one public folder that never holds content: styles, scripts and shared images */
+const ASSETS = 'assets';
 const DATA = /^_data\/([^/]+)\.json$/;
 const DETAILS = 'details.json';
 
@@ -22,8 +29,8 @@ const SITE_FIELDS: Fields = {
     url: { type: 'url' },
 };
 
-/** header settings that are about the page rather than its content */
-const RESERVED = ['layout', 'edit'];
+/** how to edit an item when the main layout doesn't say */
+const MAIN_FIELDS: Fields = { title: { type: 'text' }, description: { type: 'textarea' } };
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const stem = (name: string) => name.replace(/\.[^.]+$/, '');
@@ -66,36 +73,62 @@ export async function parseSite(source: Source): Promise<Site> {
 
     /** the folders and files every site needs */
     function checkStructure() {
-        if (!paths.includes(OUTER_LAYOUT))
-            problem(OUTER_LAYOUT, 'is required. Add this file, with the design around every page');
+        if (!paths.includes(MAIN_LAYOUT))
+            problem(MAIN_LAYOUT, 'is required. Add this file, with the design of the site');
 
         if (!paths.includes(SITE))
             problem(SITE, 'is required. Add this file, with at least a `title`');
 
         if (types.length === 0)
-            problem('.', 'needs at least one content folder: a folder with a layout.html in it');
+            problem('.', 'needs at least one content folder, such as `pages`');
 
         for (const { name, layout } of types)
             if (!items.some(({ type }) => type === name))
                 problem(layout, `is ready, but \`${name}\` has no content yet`, undefined, 'warning');
-    }
-
-    /** a folder with a layout.html in it is a content type */
-    async function readTypes() {
-        const found = new Map<string, ContentType>();
 
         for (const path of paths) {
-            const name = path.match(LAYOUT)?.[1];
-            if (!name) continue;
+            const name = path.match(SHARED_LAYOUT)?.[1];
+            if (!name || path === MAIN_LAYOUT) continue;
+            const type = types.find((type) => type.name === name);
+            if (!type) problem(path, `is not used: there is no \`${name}\` folder`, undefined, 'warning');
+            else if (type.layout !== path)
+                problem(path, `is not used: ${type.layout} comes first`, undefined, 'warning');
+        }
+    }
 
-            const edit = (await load(path, parseHeader))?.header.edit ?? {};
-            const fields = readFields(edit, (text, field) => problem(path, text, field));
-            found.set(name, { name, layout: path, fields });
+    /** the folders at the top of the repo that hold content */
+    function contentFolders() {
+        const names = paths
+            .filter((path) => OWN_LAYOUT.test(path) || (CONTENT.test(path) && !isIgnored(path)))
+            .map((path) => path.split('/')[0]!);
+        return [...new Set(names)].filter((name) => name !== ASSETS);
+    }
+
+    /** use the folder's own layout, then the shared one named after it, then the main one */
+    async function readTypes() {
+        const found = new Map<string, ContentType>();
+        const read = new Map<string, Promise<Fields>>();
+
+        for (const name of contentFolders()) {
+            const layout =
+                [`${name}/layout.html`, `_layouts/${name}.html`].find((path) =>
+                    paths.includes(path)
+                ) ?? MAIN_LAYOUT;
+
+            // several folders can share the main layout: report its mistakes once
+            if (!read.has(layout)) read.set(layout, readLayout(layout));
+            found.set(name, { name, layout, fields: await read.get(layout)! });
         }
 
         // only now are all the names known
         for (const type of found.values()) checkReferences(type.fields, type.layout, found);
         return [...found.values()];
+    }
+
+    async function readLayout(path: string): Promise<Fields> {
+        const header = paths.includes(path) ? (await load(path, parseHeader))?.header : undefined;
+        if (path === MAIN_LAYOUT && header?.edit === undefined) return MAIN_FIELDS;
+        return readFields(header?.edit ?? {}, (text, field) => problem(path, text, field));
     }
 
     function checkReferences(fields: Fields, path: string, found: Map<string, ContentType>) {
@@ -140,7 +173,7 @@ export async function parseSite(source: Source): Promise<Site> {
                 fields = overrideFields(fields, file.header.edit, (text, field) =>
                     problem(path, text, field)
                 );
-                for (const key of RESERVED) delete values[key];
+                delete values.edit;
                 // every page has a body, whether or not the layout mentions it
                 fields = {
                     ...fields,
@@ -161,11 +194,15 @@ export async function parseSite(source: Source): Promise<Site> {
 
         if (names.includes(DETAILS)) {
             Object.assign(values, await loadDetails(`${path}/${DETAILS}`));
-        } else if (Object.values(type.fields).some((field) => !field.file)) {
+        } else if (Object.values(type.fields).some((field) => field.required && !field.file)) {
             problem(path, `has no ${DETAILS}`);
         }
 
-        for (const [key, field] of Object.entries(type.fields)) {
+        const fields = { ...type.fields };
+        if (!fields.body && names.includes('body.md'))
+            fields.body = { type: 'wysiwyg', file: 'body.md' };
+
+        for (const [key, field] of Object.entries(fields)) {
             if (!field.file) {
                 sources[key] = `${path}/${DETAILS}`;
                 continue;
@@ -189,7 +226,7 @@ export async function parseSite(source: Source): Promise<Site> {
                     : await load(`${path}/${name}`, (text) => text.replace(/^\uFEFF/, '').trim());
         }
 
-        return { type: type.name, id, path, values, fields: type.fields, sources };
+        return { type: type.name, id, path, values, fields, sources };
     }
 
     /** `file: profile` accepts any image type, `file: profile.png` only that name */

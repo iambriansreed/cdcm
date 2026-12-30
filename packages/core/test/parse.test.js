@@ -6,7 +6,7 @@ const parseOnly = (files) =>
     parseSite({ paths: Object.keys(files), read: async (path) => files[path] });
 
 /** with the files every site needs */
-const required = { '_layouts/layout.html': '', '_data/site.json': '{"title":"Test"}' };
+const required = { '_layouts/index.html': '', '_data/site.json': '{"title":"Test"}' };
 const parse = (files) => parseOnly({ ...required, ...files });
 
 const lines = ({ problems }) =>
@@ -126,7 +126,7 @@ test('ignores templates, readmes, private folders and the list page', async () =
         'people/index.html': '<h1>Everybody</h1>',
         'people/.template/details.json': '{}',
         'people/_drafts/details.json': '{}',
-        'other/thing.md': 'x',
+        'images/logo.png': '',
     });
     assert.deepEqual(site.items, []);
     assert.deepEqual(lines(site), [
@@ -175,11 +175,11 @@ test('checks data files, including lists of groups', async () => {
     assert.deepEqual(site.data.find(({ name }) => name === 'free').value, { anything: true });
 });
 
-test('requires an outer layout, a titled site and a content folder', async () => {
-    assert.deepEqual(lines(await parseOnly({ 'README.md': '', 'docs/a.md': '' })), [
-        'error . - needs at least one content folder: a folder with a layout.html in it',
+test('requires a main layout, a titled site and a content folder', async () => {
+    assert.deepEqual(lines(await parseOnly({ 'README.md': '', '_docs/a.md': '', 'assets/a.json': '{}' })), [
+        'error . - needs at least one content folder, such as `pages`',
         'error _data/site.json - is required. Add this file, with at least a `title`',
-        'error _layouts/layout.html - is required. Add this file, with the design around every page',
+        'error _layouts/index.html - is required. Add this file, with the design of the site',
     ]);
     const site = { 'people/layout.html': person, ...brian };
     for (const empty of ['{}', '', 'null', '[]'])
@@ -197,5 +197,45 @@ test('site settings can be added to, but always need a title', async () => {
         'error _data/site.json site.title is required',
         'error _data/site.json site.color is required',
         'warning _data/site.json site.extra has no field that describes it, so nobody can edit it',
+    ]);
+});
+
+test('finds a layout in the folder, then by its name, then the main one', async () => {
+    const layout = (field) => `---\nedit:\n  ${field}: text\n---\n`;
+    const files = {
+        '_layouts/index.html': layout('main'),
+        '_layouts/people.html': layout('shared'),
+        'people/layout.html': layout('own'),
+        'people/brian-reed.json': '{}',
+    };
+    const people = async () => {
+        const site = await parse(files);
+        const [type] = site.types;
+        return [type.layout, Object.keys(type.fields)[0], ...lines(site)];
+    };
+
+    assert.deepEqual(await people(), [
+        'people/layout.html',
+        'own',
+        'warning _layouts/people.html - is not used: people/layout.html comes first',
+    ]);
+    delete files['people/layout.html'];
+    assert.deepEqual(await people(), ['_layouts/people.html', 'shared']);
+    delete files['_layouts/people.html'];
+    assert.deepEqual(await people(), ['_layouts/index.html', 'main']);
+
+    files['_layouts/poeple.html'] = layout('typo');
+    assert.match((await people())[2], /poeple.html - is not used: there is no `poeple` folder/);
+});
+
+test('content works with only a main layout, in files and in folders', async () => {
+    const site = await parse({
+        'pages/about.md': '---\ntitle: About\n---\nHi',
+        'pages/team/body.md': 'Us',
+    });
+    assert.deepEqual(lines(site), []);
+    assert.deepEqual(site.items.map(({ values }) => values), [
+        { title: 'About', body: 'Hi' },
+        { body: 'Us' },
     ]);
 });

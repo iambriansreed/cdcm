@@ -1,6 +1,6 @@
 # Content format
 
-A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and each content folder has a layout that says what its content looks like and how to edit it.
+A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and layouts say what it looks like and how to edit it.
 
 ## Folder structure
 
@@ -8,25 +8,26 @@ This is a whole site, starting from the top folder of the repo. Names ending in 
 
 ```
 my-website/
-├── _layouts/                  REQUIRED
-│   └── layout.html            REQUIRED  the design around every page
+├── _layouts/                  REQUIRED  the design of the site
+│   ├── index.html             REQUIRED  the main layout
+│   └── posts.html             optional  the layout for posts/
 │
 ├── _data/                     REQUIRED  content there is only one of
 │   ├── site.json              REQUIRED  the site's title and settings
 │   ├── menu.json              optional  the menu
 │   └── menu.edit.yml          optional  how to edit menu.json
 │
-├── pages/                     a content folder
-│   ├── layout.html            REQUIRED  how one page looks and how it's edited
+├── assets/                    optional  styles, scripts and shared images
+│
+├── pages/                     a content folder, using _layouts/index.html
 │   └── about.md               one page, in a single file
 │
-├── posts/                     a content folder
-│   ├── layout.html            REQUIRED  how one post looks and how it's edited
+├── posts/                     a content folder, using _layouts/posts.html
 │   ├── index.html             optional  the page at /posts/ that lists them all
 │   └── hello-world.md         one post, in a single file
 │
-└── people/                    a content folder
-    ├── layout.html            REQUIRED  how one person looks and how they're edited
+└── people/                    a content folder, using its own layout
+    ├── layout.html            optional  the layout for people/
     ├── index.html             optional  the page at /people/ that lists them all
     └── brian-reed/            one person, in a folder of their own
         ├── details.json
@@ -38,13 +39,12 @@ my-website/
 
 | Path | Rule |
 | --- | --- |
-| `_layouts/layout.html` | Required |
+| `_layouts/index.html` | Required |
 | `_data/site.json` | Required, with a `title` |
 | Content folders | At least one. You choose the names: `pages`, `posts` and `people` are only examples |
-| `layout.html` in each content folder | Required. It's what makes a folder a content folder |
 | Everything else | Optional |
 
-A site that's missing something required can't be published. A content folder with nothing in it yet gets a warning.
+A site that's missing something required can't be published.
 
 ### What's ignored
 
@@ -52,7 +52,19 @@ Inside a content folder, files and folders that start with `.` or `_` are skippe
 
 ## Content folders
 
-A folder at the top of the repo is a content folder when it has a `layout.html` in it. That file is the design for one item, and its header says how to edit one.
+Every folder at the top of the repo that has content in it is a content folder, except `assets/` and those that start with `.` or `_`.
+
+## Layouts
+
+A layout is the design of one item, and its header says how to edit one. For `people/`, CDCM uses the first of these it finds:
+
+1. `people/layout.html`
+2. `_layouts/people.html`
+3. `_layouts/index.html`
+
+The first two do the same job. Keep a layout next to its content, or keep all the design in one place.
+
+A layout from step 1 or 2 is placed inside `_layouts/index.html`, so the main layout holds what every page shares, such as the menu and the footer. In step 3, the item's body goes straight into it.
 
 This is `people/layout.html`:
 
@@ -68,9 +80,7 @@ edit:
 <h1>{{ page.name }}</h1>
 ```
 
-The result goes inside `_layouts/layout.html`, which holds the parts every page shares, such as the menu and the footer.
-
-`edit` lists the fields. Each is either the name of an editor (`website: url`) or a group of settings.
+`edit` lists the fields. A main layout without it gets a `title` and a `description`. Each field is either the name of an editor (`website: url`) or a group of settings.
 
 ### Editors
 
@@ -107,7 +117,7 @@ The result goes inside `_layouts/layout.html`, which holds the parts every page 
 
 An item's id is its folder name, or its file name without the extension. A `slug` value, if it has one, is used for its address instead. Two items in one folder can't share an address.
 
-In a folder, values are in `details.json`, except those with a `file` setting.
+In a folder, values are in `details.json`, except those with a `file` setting. A `body.md` is the item's `body`, even if the layout doesn't mention it.
 
 In a single `.md` or `.html` file, values are in the header and `body` is everything below it. A single `.json` file holds only values.
 
