@@ -37,7 +37,7 @@ Dates get a calendar, speakers get a list to pick from, and text looks the way i
 
 ### Change many at once
 
-Press **Select** above a list to check several things, or all of them. Then you can change one box in all of them, replace a word, copy them, or remove them. The menu next to the search shows part of a list, such as the people without a picture.
+Check several things in a list, or all of them, and a menu appears. There you can change one box in all of them, replace a word, copy them, or remove them. The menu next to the search shows part of a list, such as the people without a picture.
 
 **Spreadsheet** downloads a list as a CSV file, for Excel, Numbers or Google Sheets. Upload it again and you see what's new and what's different before anything changes. The file is read in your browser and isn't sent anywhere.
 

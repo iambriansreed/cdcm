@@ -588,8 +588,8 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
     const [search, setSearch] = useState('');
     const [show, setShow] = useState('');
     const [adding, setAdding] = useState<string>();
-    /** the ones they checked, once they want to do something with several */
-    const [picked, setPicked] = useState<Set<string>>();
+    /** the ones they checked */
+    const [picked, setPicked] = useState(new Set<string>());
     const lastPicked = useRef(0);
     const found = model.site.types.find(({ name }) => name === type);
     if (!found) return <p>There's nothing to edit here yet.</p>;
@@ -607,7 +607,7 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
 
     /** with shift, everything between the last one and this one too */
     function pick(index: number, isShift: boolean) {
-        const isOn = !picked!.has(items[index]!.path);
+        const isOn = !picked.has(items[index]!.path);
         const [from, to] = isShift ? [Math.min(index, lastPicked.current), Math.max(index, lastPicked.current)] : [index, index];
         const next = new Set(picked);
         for (const { path } of items.slice(from, to + 1)) isOn ? next.add(path) : next.delete(path);
@@ -615,7 +615,7 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
         setPicked(next);
     }
     // a search can hide some of them. Those stay out of it
-    const chosen = picked ? items.filter(({ path }) => picked.has(path)) : [];
+    const chosen = items.filter(({ path }) => picked.has(path));
 
     async function add(event: Event) {
         event.preventDefault();
@@ -629,9 +629,8 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
         <>
             <div class="heading">
                 <h1>{humanize(type)}</h1>
-                {adding === undefined && !picked && (
+                {adding === undefined && (
                     <div class="row">
-                        {count > 1 && <button type="button" class="quiet" onClick={() => setPicked(new Set())}>Select</button>}
                         <button type="button" class="quiet" onClick={() => void go({ at: 'csv', type })}>Spreadsheet</button>
                         <button type="button" onClick={() => setAdding('')}>Add new</button>
                     </div>
@@ -661,9 +660,9 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
                     )}
                 </div>
             )}
-            {picked && (
+            {items.length > 0 && (
                 <BulkBar model={model} type={type} chosen={chosen} shown={items.length} refresh={refresh}
-                    onAll={() => setPicked(new Set([...picked, ...items.map(({ path }) => path)]))} onNone={() => setPicked(new Set())} onDone={() => setPicked(undefined)} />
+                    onAll={() => setPicked(new Set([...picked, ...items.map(({ path }) => path)]))} onNone={() => setPicked(new Set())} />
             )}
             <ul class="items">
                 {items.map((item, index) => {
@@ -676,15 +675,9 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
                         </>
                     );
                     return (
-                        <li key={item.path}>
-                            {picked ? (
-                                <label class="pick">
-                                    <input type="checkbox" checked={picked.has(item.path)} onClick={(event) => pick(index, event.shiftKey)} />
-                                    {row}
-                                </label>
-                            ) : (
-                                <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>{row}</button>
-                            )}
+                        <li key={item.path} class="pickable">
+                            <label class="pick"><input type="checkbox" aria-label={`Select ${nameOf(item)}`} checked={picked.has(item.path)} onClick={(event) => pick(index, event.shiftKey)} /></label>
+                            <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>{row}</button>
                         </li>
                     );
                 })}

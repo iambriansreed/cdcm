@@ -583,7 +583,7 @@ async function bulk() {
     await page.goto('https://github.com/owner/site/tree/main/talks');
     await page.waitForTimeout(1000);
     const editor = await newTab(context, () => pressButton(page));
-    await editor.getByRole('button', { name: 'Select' }).click();
+    await shot(editor, 'list');
     const boxes = editor.locator('.items').getByRole('checkbox');
     await boxes.nth(0).check();
     await boxes.nth(2).click({ modifiers: ['Shift'] });
@@ -593,7 +593,7 @@ async function bulk() {
     await editor.locator('#field-bulk-speakers').selectOption({ label: 'Brian Reed' });
     await shot(editor, 'bulk-change');
     await editor.getByRole('button', { name: 'Change 3 things' }).click();
-    await editor.getByText('0 selected').waitFor();
+    await editor.getByText('Select all', { exact: true }).waitFor();
     assert.equal(await editor.locator('.items .badge', { hasText: 'Changed' }).count(), 3);
     // all of them, and back again
     const all = editor.getByRole('checkbox', { name: /^Select all/ });
@@ -610,21 +610,20 @@ async function bulk() {
     await editor.getByText('Found once in Start with the thread.').waitFor();
     await shot(editor, 'bulk-replace');
     await editor.getByRole('button', { name: 'Replace in 1 thing' }).click();
-    await editor.getByText('0 selected').waitFor();
+    await editor.getByText('Select all', { exact: true }).waitFor();
     await boxes.nth(0).check();
     await editor.getByText('1 selected').waitFor();
     assert.equal(await all.evaluate((box) => box.indeterminate), true);
+    await shot(editor, 'bulk-one');
     await editor.getByRole('button', { name: 'Duplicate' }).click();
     await editor.locator('.items').getByText('(copy)').waitFor();
     await all.check();
     await editor.getByRole('button', { name: 'Undo changes' }).click();
     await editor.getByText('No changes yet').waitFor();
-    await editor.getByRole('button', { name: 'Done' }).click();
 
     // somebody a talk needs
     await editor.getByRole('navigation').getByRole('button', { name: 'People' }).click();
-    await editor.getByRole('button', { name: 'Select' }).click();
-    await editor.locator('.items').getByRole('checkbox', { name: 'Anni Albers' }).check();
+    await editor.locator('.items').getByRole('checkbox', { name: 'Select Anni Albers' }).check();
     await editor.getByRole('button', { name: 'Remove', exact: true }).click();
     await editor.getByText(/refers? to it/).waitFor();
     await shot(editor, 'bulk-remove');
@@ -632,7 +631,6 @@ async function bulk() {
 
     // sponsors go
     await editor.getByRole('navigation').getByRole('button', { name: 'Sponsors' }).click();
-    await editor.getByRole('button', { name: 'Select' }).click();
     await all.check();
     await shot(editor, 'bulk-all');
     await editor.getByRole('button', { name: 'Remove', exact: true }).click();

@@ -17,10 +17,10 @@ export function download(model: Model, type: string, items: Item[]) {
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
 
-type BarProps = { model: Model; type: string; chosen: Item[]; /** how many the list shows */ shown: number; onAll: () => void; onNone: () => void; onDone: () => void; refresh: () => void };
+type BarProps = { model: Model; type: string; chosen: Item[]; /** how many the list shows */ shown: number; onAll: () => void; onNone: () => void; refresh: () => void };
 
 /** what to do with the ones they checked */
-export function BulkBar({ model, type, chosen, shown, onAll, onNone, onDone, refresh }: BarProps) {
+export function BulkBar({ model, type, chosen, shown, onAll, onNone, refresh }: BarProps) {
     const [open, setOpen] = useState<'change' | 'replace' | 'remove'>();
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
@@ -41,31 +41,31 @@ export function BulkBar({ model, type, chosen, shown, onAll, onNone, onDone, ref
         }
     }
     const toggle = (what: 'change' | 'replace' | 'remove', words: string) => (
-        <button type="button" class="small" disabled={!chosen.length} aria-expanded={open === what} onClick={() => setOpen(open === what ? undefined : what)}>{words}</button>
+        <button type="button" class="small" aria-expanded={open === what} onClick={() => setOpen(open === what ? undefined : what)}>{words}</button>
     );
     const edited = new Set(model.edits.map(({ path }) => path));
     const unsaved = chosen.map(({ path }) => path).filter((path) => edited.has(path));
     const mentions = open === 'remove' ? model.mentionsOf(chosen) : [];
     return (
-        <div class="bulk" role="group" aria-label="Change several at once">
+        <div class={chosen.length ? 'bulk on' : 'bulk'} role="group" aria-label="Change several at once">
             <div class="row">
                 <label class="check all">
-                    <input type="checkbox" checked={shown > 0 && chosen.length === shown} disabled={!shown}
+                    <input type="checkbox" checked={shown > 0 && chosen.length === shown} aria-label={`Select all ${shown}`}
                         indeterminate={chosen.length > 0 && chosen.length < shown}
                         onChange={() => (chosen.length === shown ? onNone() : onAll())} />
-                    Select all {shown}
+                    <span role="status">{chosen.length ? `${chosen.length} selected` : 'Select all'}</span>
                 </label>
-                <span class="space" />
-                <strong role="status">{chosen.length} selected</strong>
-                <button type="button" class="small" onClick={onDone}>Done</button>
-            </div>
-            <div class="row acts">
-                {toggle('change', 'Change')}
-                {toggle('replace', 'Replace text')}
-                <button type="button" class="small" disabled={!chosen.length || busy} onClick={() => void run(() => model.duplicate(chosen))}>Duplicate</button>
-                <button type="button" class="small" disabled={!chosen.length} onClick={() => download(model, type, chosen)}>Download CSV</button>
-                {unsaved.length > 0 && <button type="button" class="small" disabled={busy} onClick={() => void run(() => model.undo(...unsaved))}>Undo changes</button>}
-                {toggle('remove', 'Remove')}
+                {chosen.length > 0 && (
+                    <>
+                        <span class="space" />
+                        {toggle('change', 'Change')}
+                        {toggle('replace', 'Replace text')}
+                        <button type="button" class="small" disabled={busy} onClick={() => void run(() => model.duplicate(chosen))}>Duplicate</button>
+                        <button type="button" class="small" onClick={() => download(model, type, chosen)}>Download</button>
+                        {unsaved.length > 0 && <button type="button" class="small" disabled={busy} onClick={() => void run(() => model.undo(...unsaved))}>Undo changes</button>}
+                        {toggle('remove', 'Remove')}
+                    </>
+                )}
             </div>
             {error && <p class="mistake" role="alert">{error}</p>}
             {open === 'replace' && <ReplaceText chosen={chosen} busy={busy} onApply={(edits) => void run(() => model.editItems(edits))} />}

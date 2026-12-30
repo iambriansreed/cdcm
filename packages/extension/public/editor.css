@@ -81,7 +81,7 @@ nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5re
 /* lists */
 .items { list-style: none; padding: 0; margin-block: 0 1.5rem; border-top: 1px solid var(--line); }
 .items li { border-bottom: 1px solid var(--line); }
-.items li > button:first-child { flex: 1; min-width: 0; width: 100%; border: 0; border-radius: 0; display: flex; align-items: center; gap: .9rem; text-align: left; padding: .7rem .5rem; }
+.items li > button:first-child, .pickable > button { flex: 1; min-width: 0; width: 100%; border: 0; border-radius: 0; display: flex; align-items: center; gap: .9rem; text-align: left; padding: .7rem .5rem; }
 .items .name { flex: 1; min-width: 0; }
 .thumbnail { width: 2.75rem; height: 2.75rem; flex: none; background: #fff; border: 1px solid var(--line); border-radius: 4px; overflow: hidden; display: grid; place-items: center; }
 .thumbnail img { width: 100%; height: 100%; object-fit: contain; }
@@ -238,12 +238,14 @@ a.github { color: inherit; flex: none; border-radius: var(--radius); }
 a.plain:hover, a.github:hover { background: var(--side); }
 
 /* several at once */
-.pick { display: flex; align-items: center; gap: .9rem; padding: .7rem .5rem; cursor: pointer; }
-.pick:has(:checked) { background: var(--ins-ground); }
-.bulk { position: sticky; top: -2rem; z-index: 2; background: var(--background); border: 1px solid var(--edge); border-radius: var(--radius); padding: .6rem .75rem; margin-bottom: 1rem; }
-.bulk > .row { flex-wrap: wrap; gap: .5rem .75rem; }
-.bulk .acts { margin-top: .6rem; }
-.bulk .all { margin: 0; font-weight: 700; }
+.pickable { display: flex; align-items: stretch; }
+.pickable:has(:checked) { background: var(--ins-ground); }
+.pick { display: grid; place-items: center; padding: 0 .5rem; cursor: pointer; }
+.bulk { position: sticky; top: -2rem; z-index: 2; background: var(--background); border: 1px solid transparent; padding: .5rem; min-height: 3.25rem; }
+.bulk.on { border-color: var(--edge); border-radius: var(--radius); }
+.bulk > .row { flex-wrap: wrap; gap: .4rem; min-height: 2.2rem; }
+.bulk .all { margin: 0; color: var(--muted); }
+.bulk.on .all { color: inherit; font-weight: 700; }
 .bulk .panel { border-top: 1px solid var(--line); margin-top: .6rem; padding: 1rem 0 .4rem; }
 .bulk .panel .field { margin-bottom: 1rem; }
 .bulk .mistake { margin: 0 0 1rem; }
