@@ -12,9 +12,8 @@ The idea was [first used in 2017](https://github.com/iambriansreed/community-dri
 - [`docs/content-format.md`](docs/content-format.md): how content is organized, and how layouts say what can be edited
 - [`packages/core`](packages/core): reads and checks content, in Node and in the browser
 - [`packages/cli`](packages/cli): the builder and the local preview
+- [`packages/extension`](packages/extension): the Chrome extension, an editor for these websites on github.com
 - [`examples/revconf-2017`](examples/revconf-2017): layouts for the 2017 conference content
-
-Still to come: a Chrome extension for editing on GitHub.
 
 ## Preview or check a website
 
@@ -36,6 +35,8 @@ npm run example      # check the real 2017 content (downloads it the first time)
 ```
 
 `npm run example` ends with an error code on purpose: the 2017 content has real mistakes in it.
+
+To try the extension, run `npm run build`, then choose `packages/extension/dist` with **Load unpacked** in `chrome://extensions`. `node packages/extension/test/chrome.cjs` runs it in a browser against a stand-in for GitHub. It needs Playwright.
 
 `action/cdcm.js` is built from `packages` and committed, because GitHub runs an Action straight from the repo. Run `npm run build` and commit it with your change.
 

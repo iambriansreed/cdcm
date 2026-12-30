@@ -1,0 +1,37 @@
+{
+    "name": "@iambriansreed/cdcm-extension",
+    "version": "0.1.0",
+    "private": true,
+    "description": "A Chrome extension that edits CDCM websites on github.com",
+    "type": "module",
+    "license": "ISC",
+    "engines": {
+        "node": ">=22.18"
+    },
+    "scripts": {
+        "build": "tsc && node build.js",
+        "test": "npm run build && node --test \"test/*.test.js\""
+    },
+    "dependencies": {
+        "@iambriansreed/cdcm-core": "0.0.0",
+        "jsonc-parser": "^3.3.1",
+        "markdown-it": "^15.3.0",
+        "preact": "^11.3.0",
+        "prosemirror-commands": "^1.7.3",
+        "prosemirror-history": "^1.5.3",
+        "prosemirror-inputrules": "^1.7.0",
+        "prosemirror-keymap": "^1.2.3",
+        "prosemirror-markdown": "^1.14.3",
+        "prosemirror-model": "^1.26.0",
+        "prosemirror-schema-list": "^1.6.1",
+        "prosemirror-state": "^1.4.4",
+        "prosemirror-view": "^1.46.0",
+        "yaml": "^2.9.1"
+    },
+    "devDependencies": {
+        "@types/chrome": "^0.3.10",
+        "@types/markdown-it": "^14.2.0",
+        "esbuild": "^0.28.2",
+        "typescript": "^7.1.2"
+    }
+}

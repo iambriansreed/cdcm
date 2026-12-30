@@ -1,0 +1,194 @@
+// Tries the built extension in a real Chrome, with a stand-in for GitHub, and
+// takes the pictures for the website. Not part of `npm test`: it needs Playwright.
+//   npm run build && node test/chrome.cjs [folder for pictures]
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const os = require('node:os');
+const path = require('node:path');
+const { chromium } = require('playwright');
+
+const HERE = __dirname;
+const ROOT = path.join(HERE, '../../..');
+const SHOTS = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'cdcm-shots-'));
+
+async function start({ canPublish, signedIn, scheme = 'light', width = 1280, height = 860 }) {
+    const { FakeGitHub, readFolder } = await import('./fake-github.js');
+    const layouts = Object.entries(readFolder(`${ROOT}/themes/loom/_layouts`)).map(([name, data]) => [`_layouts/${name}`, data]);
+    const github = new FakeGitHub({ ...readFolder(`${ROOT}/template`), ...Object.fromEntries(layouts) }, { user: 'guest', canPublish });
+    const extension = path.join(HERE, '../dist');
+    const context = await chromium.launchPersistentContext('', {
+        channel: 'chromium',
+        args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`, '--force-device-scale-factor=2', `--window-size=${width},${height}`],
+        // an emulated size doesn't reach the editor, which is a page inside the page
+        viewport: null,
+        colorScheme: scheme,
+    });
+    let codeTyped = false;
+    await context.route(/^https:\/\/(api\.)?github\.com\//, async (route) => {
+        const request = route.request();
+        const url = new URL(request.url());
+        const json = (body, status = 200) => route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
+        if (request.method() === 'OPTIONS') return json({});
+        if (url.pathname === '/login/device/code') return json({ device_code: 'd', user_code: 'WDJB-MJHT', interval: 0.3, expires_in: 900 });
+        if (url.pathname === '/login/oauth/access_token')
+            return json(codeTyped ? { access_token: 't', refresh_token: 'r', expires_in: 28800 } : { error: 'authorization_pending' });
+        if (url.hostname === 'api.github.com') {
+            const { status, json: body } = github.answer(request.method(), request.url(), request.postDataJSON());
+            return json(body, status);
+        }
+        if (request.method() === 'HEAD') return route.fulfill({ status: url.pathname === '/owner/site/blob/HEAD/_data/site.json' ? 200 : 404 });
+        // GitHub's own rules about what a page may show, which the editor has to live with
+        const headers = { 'content-security-policy': "default-src 'none'; frame-src viewscreen.githubusercontent.com; style-src 'unsafe-inline'" };
+        return route.fulfill({ contentType: 'text/html', headers, body: `<!doctype html><title>GitHub</title><body style="font-family:sans-serif;padding:40px"><h1>${url.pathname}</h1>` });
+    });
+    const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
+    if (signedIn) await worker.evaluate(() => chrome.storage.local.set({ signIn: { token: 't' } }));
+
+    const page = context.pages()[0];
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    return { context, page, github, errors, typeCode: () => (codeTyped = true), editor: page.frameLocator('iframe[title="CDCM editor"]') };
+}
+
+const shot = async (page, name) => {
+    await page.waitForTimeout(300);
+    await page.screenshot({ path: path.join(SHOTS, `${name}.png`) });
+};
+
+async function guest() {
+    const { context, page, github, errors, typeCode, editor } = await start({ canPublish: false });
+    await page.goto('https://github.com/owner/other');
+    await page.waitForTimeout(1000);
+    assert.equal(await page.locator('body > div').count(), 0, 'no button on other repos');
+
+    // the link on a website leads to GitHub's own editor
+    await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
+    await editor.getByRole('button', { name: 'Connect to GitHub' }).click();
+    await editor.getByText('WDJB-MJHT').waitFor();
+    await shot(page, 'sign-in');
+    typeCode();
+    await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    await shot(page, 'talk');
+
+    // rich text
+    const body = editor.getByRole('textbox', { name: 'Body' });
+    await body.getByText('Nothing. Looms and yarn are provided.').click();
+    await page.keyboard.press('End');
+    await page.keyboard.type(' Bring a friend.');
+    await page.keyboard.press('Shift+Home');
+    await editor.getByRole('button', { name: 'Bold' }).click();
+    await shot(page, 'text');
+
+    await editor.getByLabel('Kind').first().selectOption('Talk');
+    await editor.locator('#field-speakers').selectOption({ label: 'Paul Rand' });
+
+    // a picture for somebody
+    await editor.getByRole('navigation').getByRole('button', { name: 'People' }).click();
+    await shot(page, 'people');
+    await editor.getByRole('button', { name: 'Paul Rand' }).click();
+    const picture = path.join(os.tmpdir(), 'big.png');
+    fs.writeFileSync(picture, await page.evaluate(async () => {
+        const canvas = new OffscreenCanvas(3000, 1500);
+        const c = canvas.getContext('2d');
+        c.fillStyle = 'tomato';
+        c.fillRect(0, 0, 3000, 1500);
+        const bytes = new Uint8Array(await (await canvas.convertToBlob()).arrayBuffer());
+        return [...bytes];
+    }).then((bytes) => Buffer.from(bytes)));
+    await editor.locator('.field.image input[type=file]').setInputFiles(picture);
+    await editor.locator('.picture img').waitFor();
+    await page.waitForTimeout(400);
+    await shot(page, 'person');
+
+    // one suggestion with all of it
+    await editor.getByRole('button', { name: 'Save 2 changes' }).click();
+    await shot(page, 'save');
+    assert.equal(await editor.getByRole('button', { name: 'Publish now' }).count(), 0);
+    await editor.getByRole('button', { name: 'Send suggestion' }).click();
+    await editor.getByRole('heading', { name: 'Sent' }).waitFor();
+    await shot(page, 'sent');
+
+    const files = github.files('guest/site', github.pulls[0].head.slice(6));
+    const talk = files['talks/start-with-the-thread.md'];
+    assert.match(talk, /^kind: Talk$/m);
+    assert.match(talk, /^speakers: \[anni-albers, paul-rand\]$/m);
+    assert.match(talk, /\*\*Nothing.*Bring a friend\.\*\*/);
+    assert.ok(files['people/paul-rand/photo.png'] && !files['people/paul-rand/photo.svg']);
+
+    await editor.getByRole('button', { name: 'Close the editor' }).click();
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.deepEqual(errors.filter((text) => !/404|frame-src/.test(text)), []);
+    await context.close();
+}
+
+async function owner() {
+    const { context, page, github, errors, editor } = await start({ canPublish: true, signedIn: true });
+    await page.goto('https://github.com/owner/site');
+    await page.waitForTimeout(1200);
+    await shot(page, 'button');
+    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    await page.mouse.click(width - 90, height - 45);
+    await editor.getByRole('heading', { name: 'Pages' }).waitFor();
+
+    await editor.getByRole('button', { name: 'Schedule' }).first().click();
+    await editor.getByRole('button', { name: /Lunch/ }).first().click();
+    await editor.locator('[id="field-schedule[4].room"]').fill('Courtyard');
+    await shot(page, 'schedule');
+
+    await editor.getByRole('navigation').getByRole('button', { name: 'Talks' }).click();
+    await editor.getByRole('button', { name: 'Add new' }).click();
+    await editor.getByLabel('Title').fill('A new talk');
+    await editor.getByRole('button', { name: 'Add', exact: true }).click();
+    await editor.getByRole('heading', { name: 'A new talk' }).waitFor();
+    await shot(page, 'new');
+    await editor.getByRole('button', { name: 'Save 2 changes' }).click();
+    await editor.getByText('Fix these first').waitFor();
+    await shot(page, 'mistakes');
+    await editor.getByRole('button', { name: 'A new talk' }).first().click();
+    await editor.locator('#field-speakers').selectOption({ label: 'Brian Reed' });
+    await editor.locator('#field-kind').selectOption('Talk');
+    await editor.locator('#field-summary').fill('Short.');
+
+    // a link to another page, and a list
+    const body = editor.getByRole('textbox', { name: 'Body' });
+    await body.click();
+    await page.keyboard.type('- one');
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('two ');
+    await editor.getByRole('button', { name: 'Link', exact: true }).click();
+    await editor.getByLabel('or a page here').selectOption({ label: 'Paul Rand (People)' });
+    await editor.getByRole('button', { name: 'Save link' }).click();
+    await editor.locator('.prose + *, .richtext input[type=file]').first().setInputFiles({ name: 'Dot.png', mimeType: 'image/png', buffer: fs.readFileSync(path.join(HERE, '../public/icon-48.png')) });
+    await body.locator('img[src]').waitFor();
+
+    await editor.getByRole('button', { name: 'Save 2 changes' }).click();
+    await editor.getByRole('button', { name: 'Publish now' }).click();
+    await editor.getByRole('heading', { name: 'Published' }).waitFor();
+    const files = github.files();
+    assert.match(files['_data/schedule.json'], /"title": "Lunch", "start": "2027-06-03T13:00", "end": "2027-06-03T14:00", "room": "Courtyard"\}/);
+    assert.match(files['talks/a-new-talk.md'], /- one\n- two \[Paul Rand\]\(\.\.\/people\/paul-rand\)/);
+    assert.match(files['talks/a-new-talk.md'], /!\[\]\(\.\.\/assets\/uploads\/dot\.png\)/);
+    assert.ok(files['assets/uploads/dot.png']);
+    assert.deepEqual(errors.filter((text) => !/404|frame-src/.test(text)), []);
+    await context.close();
+}
+
+async function looks() {
+    for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
+        const { context, page, editor } = await start({ canPublish: false, signedIn: true, ...options });
+        await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
+        await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+        await shot(page, name);
+        await context.close();
+    }
+}
+
+(async () => {
+    const only = process.env.ONLY;
+    for (const run of [guest, owner, looks]) if (!only || only === run.name) await run();
+    console.log(`Everything works. Pictures are in ${SHOTS}`);
+})().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});

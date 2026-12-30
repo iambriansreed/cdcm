@@ -36,11 +36,24 @@ jobs:
                       echo "::warning::The website is not published yet. Go to Settings, then Pages, and choose GitHub Actions as the source. Then run this again."
                   fi
 
+            - uses: actions/setup-node@v7
+              with:
+                  node-version: '24'
+
+            - name: Build the extension people download
+              run: |
+                  npm ci
+                  npm run build -w packages/core -w packages/extension
+                  cp -r packages/extension/dist cdcm-extension
+                  zip -qr extension.zip cdcm-extension
+
             - name: Check and build
               uses: ./
               with:
                   folder: site
                   base-path: ${{ steps.pages.outputs.path }}
+
+            - run: mv extension.zip site/_site/cdcm-extension.zip
 
             - uses: actions/upload-pages-artifact@v5
               if: steps.pages.outputs.publish == 'true'

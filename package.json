@@ -9,7 +9,8 @@
     },
     "workspaces": [
         "packages/core",
-        "packages/cli"
+        "packages/cli",
+        "packages/extension"
     ],
     "scripts": {
         "build": "npm run build --workspaces",

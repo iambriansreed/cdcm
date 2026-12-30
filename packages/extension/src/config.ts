@@ -1,0 +1,5 @@
+/** the CDCM app on GitHub. Not a secret: it only names the app people sign in to */
+export const CLIENT_ID = 'Ov23linpY8Sk5vLJgkos';
+
+/** enough to edit public repos and suggest changes to them, and nothing private */
+export const SCOPE = 'public_repo';

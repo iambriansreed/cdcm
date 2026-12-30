@@ -23,7 +23,7 @@ You only do this once. From now on, every change you accept is published by itse
 
 ## 4. Make it yours
 
-Open a file, press the pencil, change something and save.
+The easy way is [the Chrome extension](extension.md), which gives you a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
 
 | To change | Open |
 | --- | --- |
@@ -36,7 +36,7 @@ Open a file, press the pencil, change something and save.
 
 ## 5. Ask people to help
 
-Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it.
+Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it. With [the Chrome extension](extension.md) they get a form instead of a file.
 
 GitHub tells you when somebody suggests something. Look it over, and press **Merge** to publish it.
 

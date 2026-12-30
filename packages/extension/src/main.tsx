@@ -1,0 +1,524 @@
+// The editor's window: signing in, the list of content, the forms, and saving.
+import { render } from 'preact';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
+import type { DataFile, Item } from '@iambriansreed/cdcm-core';
+import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
+import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
+import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
+import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
+import type { Values } from './write.ts';
+
+const params = new URLSearchParams(location.search);
+const [owner = '', name = ''] = (params.get('repo') ?? '').split('/');
+const startPath = params.get('path') ?? '';
+
+const close = () => {
+    if (window.parent !== window) window.parent.postMessage({ cdcm: 'close' }, 'https://github.com');
+    else window.close();
+};
+
+const storage = {
+    load: async (key: string) => (await chrome.storage.local.get(key))[key] as Draft | undefined,
+    save: async (key: string, draft: Draft | undefined) =>
+        draft ? chrome.storage.local.set({ [key]: draft }) : chrome.storage.local.remove(key),
+};
+
+const isSignOut = (error: unknown) =>
+    error instanceof SignedOut || (error instanceof GitHubError && error.status === 401);
+
+function App() {
+    const [signedIn, setSignedIn] = useState<boolean>();
+    useEffect(() => void isSignedIn().then(setSignedIn), []);
+    if (signedIn === undefined) return null;
+    if (!signedIn) return <SignInPage onDone={() => setSignedIn(true)} />;
+    return <Loader onSignOut={() => void signOut().then(() => setSignedIn(false))} />;
+}
+
+// ---------- signing in ----------
+
+const Notice = ({ children }: { children: preact.ComponentChildren }) => (
+    <main class="notice">
+        <button type="button" class="tool leave" aria-label="Close the editor" title="Close" onClick={close}>×</button>
+        <div>{children}</div>
+    </main>
+);
+
+function SignInPage({ onDone }: { onDone: () => void }) {
+    const [code, setCode] = useState<Code>();
+    const [error, setError] = useState('');
+    const [copied, setCopied] = useState(false);
+    const stop = useRef<AbortController>(null);
+    useEffect(() => () => stop.current?.abort(), []);
+
+    async function start() {
+        setError('');
+        setCopied(false);
+        stop.current?.abort();
+        const control = (stop.current = new AbortController());
+        try {
+            const code = await askForCode();
+            setCode(code);
+            await waitForSignIn(code, control.signal);
+            onDone();
+        } catch (problem) {
+            if (control.signal.aborted) return;
+            setCode(undefined);
+            setError((problem as Error).message);
+        }
+    }
+
+    async function openGitHub() {
+        // copying can be refused inside another page. The code is on the screen either way
+        await navigator.clipboard.writeText(code!.user).then(() => setCopied(true), () => {});
+        window.open(code!.url, '_blank', 'noopener');
+    }
+
+    return (
+        <Notice>
+            {code ? (
+                <>
+                    <h1>Type this code on GitHub</h1>
+                    <p class="signin-code">{code.user}</p>
+                    <button type="button" class="primary" onClick={() => void openGitHub()}>Open GitHub</button>
+                    <p>{copied ? 'The code is copied. Paste it on GitHub.' : 'Come back here when you have done it.'} This page carries on by itself.</p>
+                </>
+            ) : (
+                <>
+                    <h1>Edit {name}</h1>
+                    <p>Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.</p>
+                    <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
+                    <p class="fine">It can change public repos you have access to, and only does when you press save. It can't see private ones.</p>
+                </>
+            )}
+            {error && <p class="mistake" role="alert">{error}</p>}
+        </Notice>
+    );
+}
+
+// ---------- opening the website ----------
+
+type Opened = { repo: Repo; snapshot: Snapshot; github: GitHub; folders: string[] };
+
+function Loader({ onSignOut }: { onSignOut: () => void }) {
+    const [opened, setOpened] = useState<Opened>();
+    const [model, setModel] = useState<Model>();
+    const [error, setError] = useState('');
+
+    async function openFolder({ github, repo, snapshot }: Opened, folder: string) {
+        const next = new Model(github, repo, snapshot, folder, storage);
+        await next.open();
+        setModel(next);
+    }
+
+    async function load() {
+        setError('');
+        try {
+            const github = new GitHub(currentToken);
+            const repo = await github.repo(owner, name);
+            const snapshot = await github.snapshot(repo);
+            const folders = websitesIn(snapshot);
+            const next = { repo, snapshot, github, folders };
+            setOpened(next);
+            const here = folders.filter((folder) => folder && startPath.startsWith(`${folder}/`)).at(-1);
+            const folder = here ?? (folders.includes('') ? '' : folders.length === 1 ? folders[0] : undefined);
+            if (folder !== undefined) await openFolder(next, folder);
+        } catch (problem) {
+            if (isSignOut(problem)) onSignOut();
+            else if (problem instanceof GitHubError && problem.status === 404)
+                setError("The editor can't open this repo. It may be private, or your account may not have access.");
+            else setError((problem as Error).message);
+        }
+    }
+    useEffect(() => void load(), []);
+
+    if (error)
+        return (
+            <Notice>
+                <h1>This website didn't open</h1>
+                <p>{error}</p>
+                <button type="button" class="primary" onClick={() => void load()}>Try again</button>
+            </Notice>
+        );
+    if (model) return <Editor model={model} onSignOut={onSignOut} />;
+    if (opened?.folders.length === 0)
+        return (
+            <Notice>
+                <h1>This isn't a CDCM website</h1>
+                <p>The editor works on websites made with CDCM. <a href="https://cdcm.iambrian.com/start/" target="_blank" rel="noopener">Make one</a></p>
+            </Notice>
+        );
+    if (opened && opened.folders.length > 1)
+        return (
+            <Notice>
+                <h1>Which website?</h1>
+                <p>This repo has more than one.</p>
+                {opened.folders.map((folder) => (
+                    <button type="button" class="choice" key={folder} onClick={() => void openFolder(opened, folder).catch((problem) => setError(problem.message))}>{folder}</button>
+                ))}
+            </Notice>
+        );
+    return <Notice><p role="status">Opening the website</p></Notice>;
+}
+
+// ---------- the editor ----------
+
+type Place =
+    | { at: 'list'; type: string }
+    | { at: 'item'; path: string }
+    | { at: 'data'; path: string }
+    | { at: 'save' };
+
+function findStart(model: Model): Place {
+    const path = model.folder ? startPath.slice(model.folder.length + 1) : startPath;
+    const item = model.site.items.find((item) => item.path === path || path.startsWith(`${item.path}/`));
+    if (item) return { at: 'item', path: item.path };
+    if (model.site.data.some((file) => file.path === path && file.field)) return { at: 'data', path };
+    const type = model.site.types.find(({ name }) => name === path.split('/')[0]) ?? typesOf(model)[0];
+    return { at: 'list', type: type?.name ?? '' };
+}
+
+/** pages first, then the rest by name */
+const typesOf = (model: Model) =>
+    [...model.site.types].sort((a, b) => Number(b.name === 'pages') - Number(a.name === 'pages'));
+
+const dataName = (file: DataFile) => (file.path === '_data/site.json' ? 'Site settings' : (file.field?.label ?? humanize(file.name)));
+
+function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
+    const [place, setPlace] = useState<Place>(() => findStart(model));
+    const [, setVersion] = useState(0);
+    const refresh = () => setVersion((version) => version + 1);
+    const waiting = useRef<{ timer: number; run: () => Promise<void> }>(null);
+    const main = useRef<HTMLElement>(null);
+
+    /** keep what was typed a moment after the last key, or right away when they leave */
+    const flush = async () => {
+        const last = waiting.current;
+        if (!last) return;
+        clearTimeout(last.timer);
+        waiting.current = null;
+        await last.run();
+        refresh();
+    };
+    const later = (run: () => Promise<void>) => {
+        if (waiting.current) clearTimeout(waiting.current.timer);
+        waiting.current = { run, timer: window.setTimeout(() => void flush(), 250) };
+    };
+    const go = async (next: Place) => {
+        await flush();
+        setPlace(next);
+        main.current?.scrollTo(0, 0);
+    };
+    useEffect(() => {
+        const leave = () => void flush();
+        window.addEventListener('blur', leave);
+        return () => window.removeEventListener('blur', leave);
+    }, []);
+
+    const { edits } = model;
+    const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
+    const settings = model.site.data.filter((file) => file.field);
+    const isAt = (at: Place['at'], key: string) =>
+        (at === 'data' && place.at === 'data' && place.path === key) ||
+        (at === 'list' && ((place.at === 'list' && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
+
+    return (
+        <div class="app">
+            <header>
+                <span class="mark" aria-hidden="true">+</span>
+                <strong>{String(title ?? model.repo.name)}</strong>
+                <span class="space" />
+                <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
+                    {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
+                </button>
+                <button type="button" class="tool" aria-label="Close the editor" title="Close" onClick={() => void flush().then(close)}>×</button>
+            </header>
+            <nav aria-label="Content">
+                {typesOf(model).map(({ name }) => (
+                    <button type="button" key={name} aria-current={isAt('list', name)} onClick={() => void go({ at: 'list', type: name })}>
+                        {humanize(name)}
+                        <span class="number">{model.site.items.filter((item) => item.type === name).length}</span>
+                    </button>
+                ))}
+                {settings.length > 0 && <hr />}
+                {settings.map((file) => (
+                    <button type="button" key={file.path} aria-current={isAt('data', file.path)} onClick={() => void go({ at: 'data', path: file.path })}>
+                        {dataName(file)}
+                    </button>
+                ))}
+                <span class="space" />
+                <button type="button" class="quiet" onClick={() => void flush().then(onSignOut)}>Sign out</button>
+            </nav>
+            <main ref={main}>
+                {model.dropped > 0 && (
+                    <p class="note" role="status">
+                        Some changes you hadn't saved were let go, because somebody else changed the same thing first.
+                    </p>
+                )}
+                {model.repo.archived && <p class="note">This website is archived, so changes can't be saved.</p>}
+                {place.at === 'list' && <List key={place.type} model={model} type={place.type} go={go} refresh={refresh} />}
+                {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
+                {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
+                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} />}
+            </main>
+        </div>
+    );
+}
+
+type Go = (place: Place) => Promise<void>;
+
+function List({ model, type, go, refresh }: { model: Model; type: string; go: Go; refresh: () => void }) {
+    const [search, setSearch] = useState('');
+    const [adding, setAdding] = useState<string>();
+    const found = model.site.types.find(({ name }) => name === type);
+    if (!found) return <p>There's nothing to edit here yet.</p>;
+
+    const picture = Object.entries(found.fields).find(([, field]) => field.type === 'image')?.[0];
+    const items = model.site.items
+        .filter((item) => item.type === type && nameOf(item).toLowerCase().includes(search.toLowerCase()))
+        .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
+    const states = new Map(model.edits.map((edit) => [edit.path, edit.what]));
+    const count = model.site.items.filter((item) => item.type === type).length;
+
+    async function add(event: Event) {
+        event.preventDefault();
+        if (!adding?.trim()) return;
+        const path = await model.addItem(type, adding.trim());
+        refresh();
+        await go({ at: 'item', path });
+    }
+
+    return (
+        <>
+            <div class="heading">
+                <h1>{humanize(type)}</h1>
+                {adding === undefined && <button type="button" onClick={() => setAdding('')}>Add new</button>}
+            </div>
+            {adding !== undefined && (
+                <form class="adding" onSubmit={(event) => void add(event)}>
+                    <label class="label" for="new-name">{found.fields.title ? 'Title' : 'Name'}</label>
+                    <div class="row">
+                        <input id="new-name" type="text" value={adding} ref={(input) => void (input && !adding && input.focus())} onInput={(event) => setAdding(event.currentTarget.value)} />
+                        <button type="submit" class="primary" disabled={!adding.trim()}>Add</button>
+                        <button type="button" onClick={() => setAdding(undefined)}>Cancel</button>
+                    </div>
+                </form>
+            )}
+            {count > 8 && (
+                <input type="search" class="search" aria-label={`Search ${humanize(type)}`} placeholder="Search" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />
+            )}
+            <ul class="items">
+                {items.map((item) => (
+                    <li key={item.path}>
+                        <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>
+                            {picture && <Thumbnail model={model} path={typeof item.values[picture] === 'string' ? (item.values[picture] as string).replace(/^\//, '') : undefined} />}
+                            <span class="name">{nameOf(item)}</span>
+                            {model.problemsOf(item.path).length > 0 && <span class="badge bad">Fix this</span>}
+                            {states.has(item.path) && <span class="badge">{states.get(item.path)}</span>}
+                        </button>
+                    </li>
+                ))}
+            </ul>
+            {items.length === 0 && <p>{search ? `Nothing matches "${search}".` : 'Nothing here yet.'}</p>}
+        </>
+    );
+}
+
+type PageProps = { model: Model; path: string; later: (run: () => Promise<void>) => void; refresh: () => void };
+
+function ItemPage({ model, path, go, later, flush, refresh }: PageProps & { go: Go; flush: () => Promise<void> }) {
+    const item = model.site.items.find((item) => item.path === path);
+    const first = useRef(item);
+    const [values, setValues] = useState<Values>(item?.values ?? {});
+    const [asking, setAsking] = useState(false);
+    const [round, setRound] = useState(0);
+    if (!item || !first.current) return <p>This was removed.</p>;
+
+    const isEdited = model.edits.some((edit) => edit.path === path && edit.what === 'Changed');
+    const context: Context = { model, item, refresh, problems: model.problemsOf(path), fileOf: (name) => item.sources[name] ?? path };
+
+    const change = (name: string, value: unknown) => {
+        const next = { ...values, [name]: value };
+        setValues(next);
+        later(() => model.editItem(item, next));
+    };
+    async function undo() {
+        await flush();
+        await model.undo(path);
+        setValues(model.site.items.find((item) => item.path === path)?.values ?? {});
+        setRound(round + 1);
+        refresh();
+    }
+    async function remove() {
+        await flush();
+        await model.removeItem(item!);
+        refresh();
+        await go({ at: 'list', type: item!.type });
+    }
+
+    return (
+        <>
+            <button type="button" class="back" onClick={() => void go({ at: 'list', type: item.type })}>← {humanize(item.type)}</button>
+            <div class="heading">
+                <h1>{nameOf({ ...item, values })}</h1>
+                {isEdited && <button type="button" onClick={() => void undo()}>Undo my changes</button>}
+            </div>
+            <div key={round}>
+                {Object.entries(item.fields).map(([name, field]) => (
+                    <FieldInput key={name} name={name} path={name} field={field} value={values[name]} context={context} onChange={(value) => change(name, value)} />
+                ))}
+            </div>
+            <div class="danger">
+                {asking ? (
+                    <>
+                        <p>Remove {nameOf(item)} from the website?</p>
+                        <div class="row">
+                            <button type="button" class="bad" onClick={() => void remove()}>Remove</button>
+                            <button type="button" onClick={() => setAsking(false)}>Keep it</button>
+                        </div>
+                    </>
+                ) : (
+                    <button type="button" class="quiet" onClick={() => setAsking(true)}>Remove this from the website</button>
+                )}
+            </div>
+        </>
+    );
+}
+
+function DataPage({ model, path, later, refresh }: PageProps) {
+    const file = model.site.data.find((file) => file.path === path);
+    const [value, setValue] = useState(file?.value);
+    if (!file?.field) return <p>This was removed.</p>;
+
+    const context: Context = { model, refresh, problems: model.problemsOf(path), fileOf: () => path };
+    const change = (next: unknown) => {
+        setValue(next);
+        later(() => model.editData(path, next));
+    };
+    return (
+        <>
+            <div class="heading"><h1>{dataName(file)}</h1></div>
+            {file.field.type === 'group' ? (
+                <Group fields={file.field.fields ?? {}} path={file.name} value={value} onChange={change} context={context} />
+            ) : (
+                <FieldInput name={file.name} path={file.name} field={{ ...file.field, required: true }} value={value} onChange={change} context={context} />
+            )}
+        </>
+    );
+}
+
+// ---------- saving ----------
+
+function SavePage({ model, go, refresh, onSignOut }: { model: Model; go: Go; refresh: () => void; onSignOut: () => void }) {
+    const { edits, problems } = model;
+    const suggested = useMemo(() => {
+        const [first] = edits;
+        if (!first) return '';
+        const word = { Added: 'Add', Changed: 'Update', Removed: 'Remove' }[first.what];
+        return `${word} ${first.name}${edits.length > 1 ? ` and ${edits.length - 1} more` : ''}`;
+    }, []);
+    const [message, setMessage] = useState(suggested);
+    const [note, setNote] = useState('');
+    const [busy, setBusy] = useState(false);
+    const [error, setError] = useState('');
+    const [saved, setSaved] = useState<Saved>();
+    const { canPublish, archived } = model.repo;
+    const top = useRef<HTMLHeadingElement>(null);
+    useEffect(() => void (model.checked = true), []);
+    useEffect(() => top.current?.focus(), [saved]);
+
+    async function save(how: 'publish' | 'suggest') {
+        setBusy(true);
+        setError('');
+        try {
+            const done = await model.save(how, message.trim() || suggested, note.trim());
+            setSaved(done);
+            // GitHub has it. Not being able to load it again is no reason to say it failed
+            await model.reload().catch(() => {});
+        } catch (problem) {
+            if (isSignOut(problem)) return onSignOut();
+            setError((problem as Error).message);
+        } finally {
+            setBusy(false);
+            refresh();
+        }
+    }
+
+    const open = (path: string) => {
+        if (path.startsWith('_data/')) return go({ at: 'data', path });
+        return model.site.items.some((item) => item.path === path) ? go({ at: 'item', path }) : undefined;
+    };
+
+    if (saved)
+        return (
+            <div class="done">
+                <h1 ref={top} tabIndex={-1}>{saved.kind === 'published' ? 'Published' : 'Sent'}</h1>
+                <p>
+                    {saved.kind === 'published'
+                        ? 'The website updates by itself in a minute or two.'
+                        : 'The owners of the website will look at your suggestion. GitHub tells you when they answer.'}
+                </p>
+                <p><a href={saved.url} target="_blank" rel="noopener">See it on GitHub</a></p>
+                <button type="button" onClick={() => void go({ at: 'list', type: typesOf(model)[0]?.name ?? '' })}>Keep editing</button>
+            </div>
+        );
+    if (!edits.length) return <p>There are no changes to save.</p>;
+
+    return (
+        <>
+            <div class="heading"><h1>Save your changes</h1></div>
+            <ul class="items">
+                {edits.map((edit) => (
+                    <li key={edit.path} class="row">
+                        <button type="button" onClick={() => void open(edit.path)}>
+                            <span class="name">{edit.name}</span>
+                            <span class="badge">{edit.what}</span>
+                        </button>
+                        <button type="button" class="small" onClick={() => void model.undo(edit.path).then(refresh)}>Undo</button>
+                    </li>
+                ))}
+            </ul>
+            {problems.length > 0 ? (
+                <div class="problems" role="alert">
+                    <h2>Fix {problems.length === 1 ? 'this' : 'these'} first</h2>
+                    <ul>
+                        {problems.map((problem) => {
+                            const item = model.site.items.find((item) => problem.path === item.path || problem.path.startsWith(`${item.path}/`));
+                            const file = model.site.data.find((file) => file.path === problem.path);
+                            const top = problem.field?.split(/[.[]/)[0] ?? '';
+                            const label = item ? labelOf(top, item.fields[top]) : '';
+                            const at = item?.path ?? file?.path;
+                            return (
+                                <li key={problem.path + problem.field + problem.message}>
+                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : dataName(file!)}</button> : problem.path}
+                                    {': '}{label} {problem.message.replaceAll('`', '')}
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </div>
+            ) : (
+                <>
+                    <div class="field">
+                        <label class="label" for="save-message">What did you change?</label>
+                        <input id="save-message" type="text" value={message} onInput={(event) => setMessage(event.currentTarget.value)} />
+                    </div>
+                    <div class="field">
+                        <label class="label" for="save-note">Anything the owners should know?<span class="optional"> optional</span></label>
+                        <textarea id="save-note" rows={3} value={note} onInput={(event) => setNote(event.currentTarget.value)} />
+                    </div>
+                    <div class="row">
+                        {canPublish && <button type="button" class="primary" disabled={busy || archived} onClick={() => void save('publish')}>Publish now</button>}
+                        <button type="button" class={canPublish ? '' : 'primary'} disabled={busy || archived} onClick={() => void save('suggest')}>
+                            {canPublish ? 'Suggest it instead' : 'Send suggestion'}
+                        </button>
+                        {busy && <span role="status">Sending to GitHub</span>}
+                    </div>
+                    {!canPublish && <p class="help">The owners look at it before it goes on the website.</p>}
+                </>
+            )}
+            {error && <p class="mistake" role="alert">{error}</p>}
+        </>
+    );
+}
+
+render(<App />, document.getElementById('app')!);

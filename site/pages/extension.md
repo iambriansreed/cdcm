@@ -1,19 +1,52 @@
 ---
 title: The Chrome extension
-description: An editor for CDCM websites that works inside GitHub. It's being built now.
+description: Edit a CDCM website on GitHub with forms and a real text editor. No code, and no files to find.
 ---
 
-It isn't ready yet. This page says what it will do, and it will have screenshots once there's something real to show.
+GitHub shows you files. This shows you the talk, the person or the page inside them, with a box for each thing you can change.
 
-Today people edit a CDCM website in GitHub's own editor. It works, but it shows you a file. The extension will show you a page instead, right there on GitHub.
+![A talk open in the editor, with its title, speakers, kind, summary and text](../assets/shots/editor-talk.webp)
 
-## What it will do
+## Install it
 
-- Show a form for each talk, person or page, with the right kind of box for each thing: a calendar for dates, a list to pick a speaker from
-- Edit longer text the way a word processor does, with bold that looks bold
-- Add a picture and the text that goes with it in one go
-- Send everything to the owners as one suggestion, or publish it straight away if you're an owner
+It isn't in the Chrome Web Store yet, so for now you add it by hand. This takes a minute.
 
-## In the meantime
+1. [Download the extension](/cdcm-extension.zip) and open the zip file. You get a folder called `cdcm-extension`. Keep it somewhere it won't be deleted.
+2. In Chrome, go to `chrome://extensions` and turn on **Developer mode**, at the top right.
+3. Press **Load unpacked** and choose the folder.
 
-Everything else works without it. [Make a website](start.md), and the extension will work with it when it arrives. To hear when that happens, watch [the repo on GitHub](https://github.com/iambriansreed/cdcm).
+## Use it
+
+Go to the repo of any CDCM website, such as [the demo](https://github.com/iambriansreed/cdcm-demo), and press **Edit this website** at the bottom right. The first time, it asks you to connect your GitHub account with a short code.
+
+If you follow a **Suggest a change to this page** link on a website, the editor opens on that page by itself.
+
+### Find what you want to change
+
+Everything on the website is listed at the side: pages, people, talks, and settings such as the menu.
+
+![The list of people, each with their picture](../assets/shots/editor-people.webp)
+
+### Change it
+
+Dates get a calendar, speakers get a list to pick from, and text looks the way it will read. Drop in a new picture and it's made the right size for the web.
+
+![The schedule, with the entry for lunch open](../assets/shots/editor-schedule.webp)
+
+### Send it
+
+You can change several things and send them together. If something's missing, the editor says what and where before it lets you.
+
+![Two changes ready to send as one suggestion](../assets/shots/editor-save.webp)
+
+If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead. Changes you haven't sent yet are kept in your browser.
+
+## What it can see
+
+The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you press save. It can't see private repos.
+
+To disconnect it, press **Sign out** in the editor. You can also remove CDCM from [your GitHub settings](https://github.com/settings/applications).
+
+## For developers
+
+The forms come from the `edit` part of each layout, so a new kind of content gets its own form without changing the extension. The [content format](https://github.com/iambriansreed/cdcm/blob/main/docs/content-format.md) lists every kind of box. The code is [on GitHub](https://github.com/iambriansreed/cdcm/tree/main/packages/extension).
