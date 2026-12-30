@@ -8,12 +8,23 @@ export class GitHubError extends Error {
     }
 }
 
+/** organizations decide for themselves which apps may change their repos */
+export class NotAllowed extends GitHubError {
+    constructor() {
+        super("This organization hasn't allowed CDCM yet. One of its owners can grant it access on GitHub. Then try again.", 403);
+    }
+}
+
 export type Repo = {
     owner: string;
     name: string;
     /** the published branch */
     branch: string;
     canPublish: boolean;
+    /** may change the repo's settings */
+    canManage: boolean;
+    /** the website is turned on */
+    isOnline: boolean;
     archived: boolean;
 };
 
@@ -25,7 +36,8 @@ export type FileChange = { path: string; text?: string; base64?: string; remove?
 
 export type Saved = { kind: 'published'; url: string; commit: string } | { kind: 'suggested'; url: string };
 
-export type Run = { name: string; path: string; status: string; conclusion: string | null; html_url: string };
+export type Workflow = { id: number; name: string; path: string };
+export type Run = { id: number; name: string; path: string; status: string; conclusion: string | null; html_url: string };
 
 const API = 'https://api.github.com';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -65,6 +77,7 @@ export class GitHub {
         if (response.status === 401) throw new GitHubError('Sign in to GitHub again.', 401);
         if (response.headers.get('x-ratelimit-remaining') === '0' || response.status === 429)
             throw new GitHubError('GitHub is limiting requests. Try again in a while.', 429);
+        if (response.status === 403 && /OAuth App access restrictions/i.test(reason)) throw new NotAllowed();
         throw new GitHubError(`GitHub said: ${reason}`, response.status);
     }
 
@@ -76,7 +89,8 @@ export class GitHub {
             owner: { login: string };
             default_branch: string;
             archived: boolean;
-            permissions?: { push?: boolean };
+            has_pages?: boolean;
+            permissions?: { push?: boolean; maintain?: boolean; admin?: boolean };
         };
         const repo = await this.#call<Answer>(`/repos/${owner}/${name}`);
         return {
@@ -84,6 +98,8 @@ export class GitHub {
             name: repo.name,
             branch: repo.default_branch,
             canPublish: Boolean(repo.permissions?.push),
+            canManage: Boolean(repo.permissions?.admin || repo.permissions?.maintain),
+            isOnline: Boolean(repo.has_pages),
             archived: repo.archived,
         };
     }
@@ -185,8 +201,29 @@ export class GitHub {
 
     /** what GitHub does because of a commit */
     async runs({ owner, name }: Repo, commit: string): Promise<Run[]> {
-        const answer = await this.#call<{ workflow_runs: Run[] }>(`/repos/${owner}/${name}/actions/runs?head_sha=${commit}&event=push`);
+        const answer = await this.#call<{ workflow_runs: Run[] }>(`/repos/${owner}/${name}/actions/runs?head_sha=${commit}`);
         return answer.workflow_runs;
+    }
+
+    /** turn on the website, built by the repo's own workflow. The same as Settings, Pages, GitHub Actions */
+    async turnOn({ owner, name }: Repo): Promise<void> {
+        const at = `/repos/${owner}/${name}/pages`;
+        try {
+            await this.#call(at, 'POST', { build_type: 'workflow' });
+        } catch (error) {
+            // it was on already
+            if (!(error instanceof GitHubError) || error.status !== 409) throw error;
+            await this.#call(at, 'PUT', { build_type: 'workflow' });
+        }
+    }
+
+    async workflows({ owner, name }: Repo): Promise<Workflow[]> {
+        return (await this.#call<{ workflows: Workflow[] }>(`/repos/${owner}/${name}/actions/workflows`)).workflows;
+    }
+
+    /** the same as Actions, Run workflow */
+    async start({ owner, name, branch }: Repo, workflow: number): Promise<void> {
+        await this.#call(`/repos/${owner}/${name}/actions/workflows/${workflow}/dispatches`, 'POST', { ref: branch });
     }
 
     /** how far a commit is on its way to GitHub Pages, once it's built */

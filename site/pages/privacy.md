@@ -9,7 +9,7 @@ The extension has no server, no analytics and no ads. Nothing it handles is sent
 
 ## What the extension uses
 
-- **Your GitHub sign-in.** When you connect your account, GitHub gives the extension a token. The extension uses it to open the website you're editing and to save your changes. It never sees your password.
+- **Your GitHub sign-in.** When you connect your account, GitHub gives the extension a token. The extension uses it to open the website you're editing, to save your changes and, when you ask for it, to put the website online. It never sees your password.
 - **Your GitHub account name.** When you suggest a change to somebody else's website, GitHub tells the extension the name of the account that holds your copy of it.
 - **The content you edit.** The extension reads the files of the website you open, and keeps the text and pictures you change until you send them.
 - **The address of the GitHub page you're on.** On github.com, the extension looks at the address to work out which repo you're viewing, then asks GitHub if that repo holds a CDCM website. That's how it knows when to offer to edit. It keeps no history of the pages you visit, and it doesn't run on other websites.

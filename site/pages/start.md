@@ -16,19 +16,22 @@ The name you give the repo decides the address:
 
 If the website belongs to a group, or you want its name in the address instead of yours, [create an organization](https://github.com/account/organizations/new) first. The free plan is enough. Then choose the organization as the **Owner** when you make the repo, and name it `org-name.github.io` to publish at `org-name.github.io`.
 
-## 2. Turn on publishing
+## 2. Put it online
 
-In your new repo, go to **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+Add [the Chrome extension](extension.md), go to your new repo and press **Edit this website**, then **Put it online**. A minute later your website is there, and the editor gives you the link.
 
-## 3. Publish it
-
-Go to **Actions**, open **Publish website** and press **Run workflow**. When it finishes, the address is under **Settings**, then **Pages**.
+If the repo belongs to an organization, GitHub asks which ones the extension may use while you connect it. Press **Grant** next to yours.
 
 You only do this once. From now on, every change you accept is published by itself.
 
-## 4. Make it yours
+To do it without the extension:
 
-The easy way is [the Chrome extension](extension.md), which gives you a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
+1. In your repo, go to **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+2. Go to **Actions**, open **Publish website** and press **Run workflow**. When it finishes, the address is under **Settings**, then **Pages**.
+
+## 3. Make it yours
+
+The extension has a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
 
 | To change | Open |
 | --- | --- |
@@ -39,7 +42,7 @@ The easy way is [the Chrome extension](extension.md), which gives you a form for
 | A sponsor | their folder in `sponsors` |
 | Any other page | `pages` |
 
-## 5. Ask people to help
+## 4. Ask people to help
 
 Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it. With [the Chrome extension](extension.md) they get a form instead of a file.
 

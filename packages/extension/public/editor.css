@@ -74,6 +74,10 @@ nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5re
 .row { display: flex; align-items: center; gap: .5rem; }
 .note { background: var(--ins-ground); padding: .75rem 1rem; border-radius: var(--radius); }
 
+.offer { display: flex; align-items: center; gap: 1rem 1.5rem; margin-bottom: 1.5rem; }
+.offer p { margin: 0; flex: 1; }
+.offer button { flex: none; }
+
 /* lists */
 .items { list-style: none; padding: 0; margin-block: 0 1.5rem; border-top: 1px solid var(--line); }
 .items li { border-bottom: 1px solid var(--line); }
@@ -187,6 +191,7 @@ a.button { background: var(--ins); color: var(--on-button); border-radius: var(-
 @media (max-width: 720px) {
     .app { grid: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
     nav { flex-direction: row; border-right: 0; border-bottom: 1px solid var(--line); overflow-x: auto; padding: .4rem; }
+    .offer { flex-direction: column; align-items: start; }
     nav hr, nav .space, nav .number { display: none; }
     .entry .title { flex-wrap: wrap; }
 }

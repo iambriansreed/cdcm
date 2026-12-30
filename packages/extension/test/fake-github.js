@@ -25,6 +25,9 @@ export class FakeGitHub {
     calls = [];
     /** what GitHub says about a build, one answer after the other. The last one stays */
     builds = [{}];
+    hasPages = true;
+    /** GitHub lets the editor change settings */
+    allowsPages = true;
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
         this.user = user;
@@ -90,7 +93,7 @@ export class FakeGitHub {
         const [owner, name] = repo.split('/');
 
         if (!rest)
-            return ok({ name, owner: { login: owner }, default_branch: 'main', archived: false, permissions: { push: canPush } });
+            return ok({ name, owner: { login: owner }, default_branch: 'main', archived: false, has_pages: this.hasPages, permissions: { push: canPush, admin: canPush } });
         if (rest === 'forks') {
             const fork = `${this.user}/${name}`;
             if (!this.repos.has(fork)) this.repos.set(fork, new Map(refs));
@@ -106,9 +109,17 @@ export class FakeGitHub {
         }
         if (rest === 'actions/runs') {
             const { run } = this.builds.length > 1 ? this.builds.shift() : this.builds[0];
-            const tests = { name: 'Test', path: '.github/workflows/test.yml', status: 'completed', conclusion: 'success', html_url: 'https://github.com/tests' };
-            const publish = { name: 'Publish website', path: '.github/workflows/publish.yml', html_url: `https://github.com/${repo}/actions/runs/1` };
+            const tests = { id: 0, name: 'Test', path: '.github/workflows/test.yml', status: 'completed', conclusion: 'success', html_url: 'https://github.com/tests' };
+            const publish = { name: 'Publish website', path: '.github/workflows/publish.yml', html_url: `https://github.com/${repo}/actions/runs/1`, id: 1 };
             return ok({ workflow_runs: run ? [tests, { ...publish, conclusion: null, ...run }] : [] });
+        }
+        if (rest === 'actions/workflows') return ok({ workflows: [{ id: 4, name: 'Test', path: '.github/workflows/test.yml' }, { id: 5, name: 'Publish website', path: '.github/workflows/publish.yml' }] });
+        if (rest === 'actions/workflows/5/dispatches') return canPush ? ok({}) : fail(403, 'Must have admin rights');
+        if (rest === 'pages') {
+            if (!this.allowsPages) return fail(403, 'Resource not accessible');
+            if (method === 'POST' && this.hasPages) return fail(409, 'GitHub Pages is already enabled.');
+            this.hasPages = true;
+            return ok({}, 201);
         }
         if (rest === 'deployments') return ok(this.builds[0].upload ? [{ id: 7 }] : []);
         if (rest === 'deployments/7/statuses') return ok([{ environment_url: '', ...this.builds[0].upload }]);

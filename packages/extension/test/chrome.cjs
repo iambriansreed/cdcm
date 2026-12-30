@@ -302,6 +302,35 @@ async function owner() {
     await context.close();
 }
 
+/** a new website, from the template to online, with and without GitHub's cooperation */
+async function setup() {
+    for (const allowsPages of [true, false]) {
+        const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+        Object.assign(github, { hasPages: false, allowsPages });
+        await page.goto('https://github.com/owner/site');
+        await page.waitForTimeout(1000);
+        const editor = await newTab(context, () => pressButton(page));
+        await editor.getByText('owner.github.io/site/').waitFor();
+        await shot(editor, 'offline');
+        await editor.getByRole('button', { name: 'Put it online' }).click();
+        if (!allowsPages) {
+            await editor.getByRole('heading', { name: 'One step on GitHub' }).waitFor();
+            await shot(editor, 'refused');
+            github.hasPages = true; // in GitHub's settings
+        }
+        await editor.locator('.now', { hasText: 'Building' }).waitFor();
+        github.builds = [{ run: { id: 2, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
+        await editor.getByRole('heading', { name: 'Your website is online' }).waitFor();
+        assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://owner.github.io/site/');
+        await shot(editor, 'online');
+        await editor.getByRole('button', { name: 'Keep editing' }).click();
+        await editor.getByRole('heading', { name: 'Pages' }).waitFor();
+        assert.equal(await editor.getByRole('button', { name: 'Put it online' }).count(), 0);
+        assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+        await context.close();
+    }
+}
+
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
         const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
@@ -317,7 +346,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

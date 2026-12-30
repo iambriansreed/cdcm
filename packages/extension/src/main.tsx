@@ -2,11 +2,12 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
+import { CLIENT_ID } from './config.ts';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
-import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
+import { GitHub, GitHubError, NotAllowed, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
-import { follow, isOver, progressOf, type Progress } from './publishing.ts';
+import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
 import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
 import type { Values } from './write.ts';
 
@@ -145,7 +146,7 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
                     <h1>Edit {name}</h1>
                     <p>Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.</p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
-                    <p class="fine">It can change public repos you have access to, and only does when you press save. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
+                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
             )}
             {error && <p class="mistake" role="alert">{error}</p>}
@@ -225,7 +226,8 @@ type Place =
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
     | { at: 'save' }
-    | { at: 'publishing' };
+    | { at: 'publishing' }
+    | { at: 'online' };
 
 function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
@@ -280,11 +282,11 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     }, []);
 
     const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
-    const inFolder = place.at === 'save' || place.at === 'publishing' ? '' : place.at === 'list' ? place.type : place.path;
+    const inFolder = 'type' in place ? place.type : 'path' in place ? place.path : '';
     const here = [model.folder, inFolder].filter(Boolean).join('/');
     // so reloading the tab leads to the same place
     useEffect(() => {
-        if (place.at === 'save' || place.at === 'publishing') return;
+        if (!('path' in place || 'type' in place)) return;
         history.replaceState(null, '', addressOf({ repo: repoName, path: here }));
     }, [here]);
     useEffect(() => {
@@ -338,12 +340,29 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                     </p>
                 )}
                 {model.repo.archived && <p class="note">This website is archived, so changes can't be saved.</p>}
+                {place.at === 'list' && !model.repo.isOnline && model.repo.canManage && model.publishes && (
+                    <div class="note offer">
+                        <p>This website isn't online yet. It'll be at <strong>{addressOfSite(model.repo)}</strong>, where anybody can see it.</p>
+                        <button type="button" class="primary" onClick={() => void go({ at: 'online' })}>Put it online</button>
+                    </div>
+                )}
                 {place.at === 'list' && <List key={place.type} model={model} type={place.type} go={go} refresh={refresh} />}
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
-                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={publishing.start} />}
+                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={(commit, url) => publishing.start({ commit, url })} />}
+                {place.at === 'online' && (
+                    <OnlinePage
+                        model={model}
+                        onStart={(start) => {
+                            publishing.start({ ...start, isFirst: true, url: `https://github.com/${repoName}/actions` });
+                            void go({ at: 'publishing' });
+                        }}
+                    />
+                )}
                 {place.at === 'publishing' && publishing.now && (
                     <PublishingPage
+                        model={model}
+                        onTurnOn={() => void go({ at: 'online' })}
                         now={publishing.now}
                         onDone={() => {
                             // once they've seen how it ended, the header can let go of it
@@ -359,7 +378,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
 
 // ---------- publishing ----------
 
-type Publishing = { commit: string; since: number; url: string; progress: Progress };
+type Publishing = { commit: string; after?: number; /** the first time, so there's no change to talk about */ isFirst?: boolean; since: number; url: string; progress: Progress };
 
 /** follows the last change they published, also after the tab is loaded again */
 function usePublishing(model: Model) {
@@ -373,12 +392,12 @@ function usePublishing(model: Model) {
         if (!now || isOver(now.progress)) return;
         const control = new AbortController();
         const show = (progress: Progress) => setNow((now) => now && { ...now, progress });
-        void follow(() => progressOf(model.github, model.repo, now.commit), show, control.signal, now.since);
+        void follow(() => progressOf(model.github, model.repo, now.commit, now.after), show, control.signal, now.since);
         return () => control.abort();
-    }, [now?.commit]);
+    }, [now?.commit, now?.since]);
     return {
         now,
-        start: (commit: string, url: string) => setNow({ commit, url, since: Date.now(), progress: { stage: 'waiting' } }),
+        start: (start: Omit<Publishing, 'since' | 'progress'>) => setNow({ ...start, since: Date.now(), progress: { stage: 'waiting' } }),
         forget: () => setNow(undefined),
     };
 }
@@ -403,6 +422,8 @@ const STEPS = [
     ['uploading', 'Putting it online'],
 ] as const;
 
+const LIVE_FIRST: [title: string, text: string] = ['Your website is online', 'From now on, every change you publish goes online by itself.'];
+
 const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = {
     live: ["It's live", 'Anybody who visits the website sees your change. If you still see the old version, reload the page.'],
     failed: ["The website couldn't be built", "Your change is saved on GitHub, but the website still shows the old version. GitHub's page about the build says what went wrong."],
@@ -411,15 +432,16 @@ const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = 
     unknown: ['Your change is saved', 'This takes longer than it should. GitHub can tell you how far it is.'],
 };
 
-function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }) {
+function PublishingPage({ model, now, onDone, onTurnOn }: { model: Model; now: Publishing; onDone: () => void; onTurnOn: () => void }) {
     const { stage, run, site } = now.progress;
     const top = useRef<HTMLHeadingElement>(null);
     useEffect(() => top.current?.focus(), []);
     const at = stage === 'live' ? STEPS.length : STEPS.findIndex(([name]) => name === stage);
-    const end = ENDS[stage];
+    const end = stage === 'live' && now.isFirst ? LIVE_FIRST : ENDS[stage];
+    const { repo } = model;
     return (
         <div class="done">
-            <h1 ref={top} tabIndex={-1}>{end?.[0] ?? 'Publishing'}</h1>
+            <h1 ref={top} tabIndex={-1}>{end?.[0] ?? (now.isFirst ? 'Putting it online' : 'Publishing')}</h1>
             {at >= 0 && (
                 <ol class="steps">
                     {STEPS.map(([name, words], i) => {
@@ -428,7 +450,7 @@ function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }
                         return (
                             <li key={name} class={state} aria-current={state === 'now' ? 'step' : undefined}>
                                 {state === 'ready' ? <span class="tick" aria-hidden="true">✓</span> : state === 'now' ? <Busy /> : <span class="dot" aria-hidden="true" />}
-                                {words}
+                                {i === 0 && now.isFirst ? 'Turned on publishing' : words}
                                 {state === 'ready' && <span class="hidden">, done</span>}
                             </li>
                         );
@@ -437,10 +459,85 @@ function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }
             )}
             <p role="status">{end?.[1] ?? 'This usually takes about a minute. You can keep editing, and the top of the page tells you when it\'s live.'}</p>
             <div class="row">
-                {stage === 'live' && site && <a class="button primary" href={site} target="_blank" rel="noopener">See the website</a>}
+                {stage === 'off' && repo.canManage && <button type="button" class="primary" onClick={onTurnOn}>Put it online</button>}
+                {stage === 'live' && <a class="button primary" href={site ?? `https://${addressOfSite(repo)}`} target="_blank" rel="noopener">See the website</a>}
                 <button type="button" onClick={onDone}>Keep editing</button>
                 <a href={run ?? now.url} target="_blank" rel="noopener">See it on GitHub</a>
             </div>
+        </div>
+    );
+}
+
+/** what went wrong, with the way out if it's an organization's setting */
+const Mistake = ({ error }: { error: Error }) => (
+    <p class="mistake" role="alert">
+        {error.message}
+        {error instanceof NotAllowed && <> <a href={`https://github.com/settings/connections/applications/${CLIENT_ID}`} target="_blank" rel="noopener">Open the access page</a></>}
+    </p>
+);
+
+/** turning on the website the first time */
+function OnlinePage({ model, onStart }: { model: Model; onStart: (start: { commit: string; after: number }) => void }) {
+    const { github, repo } = model;
+    const [refused, setRefused] = useState(false);
+    const [error, setError] = useState<Error>();
+    const [round, setRound] = useState(0);
+    const top = useRef<HTMLHeadingElement>(null);
+    useEffect(() => top.current?.focus(), [refused]);
+
+    async function build() {
+        setError(undefined);
+        try {
+            const start = await buildNow(github, repo);
+            repo.isOnline = true;
+            onStart(start);
+        } catch (problem) {
+            setError(problem as Error);
+        }
+    }
+    useEffect(() => {
+        setError(undefined);
+        void turnOn(github, repo).then(build, (problem) => {
+            if (problem instanceof Refused) setRefused(true);
+            else setError(problem);
+        });
+    }, [round]);
+    // they're turning it on in GitHub's settings. Carry on as soon as it's done
+    useEffect(() => {
+        if (!refused) return;
+        const timer = setInterval(async () => {
+            const now = await github.repo(repo.owner, repo.name).catch(() => undefined);
+            if (!now?.isOnline) return;
+            clearInterval(timer);
+            void build();
+        }, 3000);
+        return () => clearInterval(timer);
+    }, [refused]);
+
+    if (refused)
+        return (
+            <div class="done">
+                <h1 ref={top} tabIndex={-1}>One step on GitHub</h1>
+                <p>GitHub wants you to turn this on yourself. Open the settings, find <strong>Source</strong> under <strong>Build and deployment</strong>, and choose <strong>GitHub Actions</strong>.</p>
+                <p role="status">Then come back here. The rest goes by itself.</p>
+                {error && <Mistake error={error} />}
+                <div class="row">
+                    <a class="button primary" href={`https://github.com/${repo.owner}/${repo.name}/settings/pages`} target="_blank" rel="noopener">Open the settings</a>
+                    <button type="button" onClick={() => void build()}>I've done it</button>
+                </div>
+            </div>
+        );
+    return (
+        <div class="done">
+            <h1 ref={top} tabIndex={-1}>Putting it online</h1>
+            {error ? (
+                <>
+                    <Mistake error={error} />
+                    <button type="button" onClick={() => setRound(round + 1)}>Try again</button>
+                </>
+            ) : (
+                <p role="status">Turning on publishing</p>
+            )}
         </div>
     );
 }
@@ -602,7 +699,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     const [message, setMessage] = useState(suggested);
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
+    const [error, setError] = useState<Error>();
     const [saved, setSaved] = useState<Saved>();
     const { canPublish, archived } = model.repo;
     const top = useRef<HTMLHeadingElement>(null);
@@ -611,7 +708,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
 
     async function save(how: 'publish' | 'suggest') {
         setBusy(true);
-        setError('');
+        setError(undefined);
         try {
             const done = await model.save(how, message.trim() || suggested, note.trim());
             if (done.kind === 'published') onPublish(done.commit, done.url);
@@ -621,7 +718,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
             if (done.kind === 'published') await go({ at: 'publishing' });
         } catch (problem) {
             if (isSignOut(problem)) return onSignOut();
-            setError((problem as Error).message);
+            setError(problem as Error);
         } finally {
             setBusy(false);
             refresh();
@@ -697,7 +794,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                     {!canPublish && <p class="help">The owners look at it before it goes on the website.</p>}
                 </>
             )}
-            {error && <p class="mistake" role="alert">{error}</p>}
+            {error && <Mistake error={error} />}
         </>
     );
 }

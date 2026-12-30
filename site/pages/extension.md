@@ -43,9 +43,13 @@ You can change several things and send them together. If something's missing, th
 
 If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead, and the editor shows how far it is until your change is live. Changes you haven't sent yet are kept in your browser.
 
+### Put a new website online
+
+If you own the repo and the website isn't online yet, the editor says so and shows the address it'll get. Press **Put it online** and it turns on publishing and builds the website for you.
+
 ## What it can see
 
-The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you press save. It can't see private repos.
+The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you say so. It can't see private repos.
 
 To disconnect it, press **Sign out** in the editor. You can also remove CDCM from [your GitHub settings](https://github.com/settings/applications).
 

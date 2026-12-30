@@ -1,5 +1,5 @@
 // What GitHub is doing with a change after it's published
-import { GitHubError, type GitHub, type Repo } from './github.ts';
+import { GitHubError, NotAllowed, type GitHub, type Repo } from './github.ts';
 
 export type Stage =
     /** GitHub has the change, and hasn't started on it */
@@ -19,10 +19,13 @@ export type Progress = { stage: Stage; /** the build on GitHub */ run?: string; 
 
 const PUBLISHES = /publish|deploy|pages|site/i;
 
-export async function progressOf(github: GitHub, repo: Repo, commit: string): Promise<Progress> {
-    const runs = await github.runs(repo, commit);
+const isPublisher = ({ name, path }: { name: string; path: string }) => PUBLISHES.test(`${name} ${path}`);
+
+/** `after` is the last build from before, when the same commit is built again */
+export async function progressOf(github: GitHub, repo: Repo, commit: string, after = 0): Promise<Progress> {
+    const runs = (await github.runs(repo, commit)).filter(({ id }) => id > after);
     // a repo can do more than publish, such as run tests
-    const run = runs.find(({ name, path }) => PUBLISHES.test(`${name} ${path}`)) ?? runs[0];
+    const run = runs.find(isPublisher) ?? runs[0];
     if (!run) return { stage: 'waiting' };
 
     const at = { run: run.html_url };
@@ -36,6 +39,34 @@ export async function progressOf(github: GitHub, repo: Repo, commit: string): Pr
 }
 
 export const isOver = ({ stage }: Progress) => !['waiting', 'building', 'uploading'].includes(stage);
+
+/** where GitHub puts a website, unless it has a domain of its own */
+export function addressOfSite({ owner, name }: Repo) {
+    const home = `${owner.toLowerCase()}.github.io`;
+    return name.toLowerCase() === home ? home : `${home}/${name}/`;
+}
+
+/** GitHub wouldn't let the editor do it. They can do it themselves */
+export class Refused extends Error {}
+
+export async function turnOn(github: GitHub, repo: Repo) {
+    try {
+        await github.turnOn(repo);
+    } catch (error) {
+        if (error instanceof GitHubError && !(error instanceof NotAllowed) && [403, 404].includes(error.status)) throw new Refused(error.message);
+        throw error;
+    }
+}
+
+/** build the website as it is now. Gives what `progressOf` needs to follow it */
+export async function buildNow(github: GitHub, repo: Repo): Promise<{ commit: string; after: number }> {
+    const [{ commit }, workflows] = await Promise.all([github.snapshot(repo), github.workflows(repo)]);
+    const workflow = workflows.find(isPublisher);
+    if (!workflow) throw new Error('This repo has no workflow that publishes it. The CDCM template has one to copy.');
+    const before = await github.runs(repo, commit);
+    await github.start(repo, workflow.id);
+    return { commit, after: Math.max(0, ...before.map(({ id }) => id)) };
+}
 
 const MINUTE = 60_000;
 

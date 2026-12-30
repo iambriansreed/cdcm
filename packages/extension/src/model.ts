@@ -67,6 +67,11 @@ export class Model {
     /** drafts that no longer fit, because somebody changed the same file */
     dropped = 0;
 
+    /** the repo has something that can publish it */
+    get publishes() {
+        return this.#snapshot.files.some(({ path }) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path));
+    }
+
     constructor(github: GitHub, repo: Repo, snapshot: Snapshot, folder: string, storage: Storage) {
         this.github = github;
         this.repo = repo;
