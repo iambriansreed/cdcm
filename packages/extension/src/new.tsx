@@ -296,7 +296,7 @@ export function NewWebsite({ onSignOut, askAgain }: Props) {
                         </div>
                     )}
                 </div>
-                <fieldset disabled={busy}>
+                {!isOther && <fieldset disabled={busy}>
                     <legend>Its address</legend>
                     <label class="check">
                         <input type="radio" name="address" checked={!isShort} onChange={() => setShort(false)} />
@@ -309,10 +309,12 @@ export function NewWebsite({ onSignOut, askAgain }: Props) {
                             <small>{isTaken ? 'Already in use. An account has one of these.' : 'An account has one of these.'}</small>
                         </span>
                     </label>
-                </fieldset>
+                </fieldset>}
                 {error && <Mistake error={error} />}
+                {!isOther && <>
                 <button type="submit" class="primary" disabled={busy || !name || !owner || (isFresh && isFreshTaken)}>{busy ? 'Making it' : 'Make it and put it online'}</button>
                 <p class="fine">This makes a public repo in {owner || 'your account'}, and anybody can see the website.</p>
+                </>}
             </form>
         </main>
     );
