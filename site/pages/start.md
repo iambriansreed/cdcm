@@ -9,7 +9,12 @@ You need a free GitHub account. You don't need to install anything.
 
 [Make a repo from the template](https://github.com/new?template_name=cdcm-template&template_owner=iambriansreed). Give it a name and choose **Public**, because free accounts can only publish public repos.
 
-The name becomes part of the address: a repo called `my-conference` is published at `your-name.github.io/my-conference/`.
+The name you give the repo decides the address:
+
+- With any name, such as `my-conference`, it's published at `your-name.github.io/my-conference/`.
+- With the name `your-name.github.io`, using your own username, it's published at `your-name.github.io`. Each account gets one of these.
+
+If the website belongs to a group, or you want its name in the address instead of yours, [create an organization](https://github.com/account/organizations/new) first. The free plan is enough. Then choose the organization as the **Owner** when you make the repo, and name it `org-name.github.io` to publish at `org-name.github.io`.
 
 ## 2. Turn on publishing
 
@@ -23,7 +28,7 @@ You only do this once. From now on, every change you accept is published by itse
 
 ## 4. Make it yours
 
-Open a file, press the pencil, change something and save.
+The easy way is [the Chrome extension](extension.md), which gives you a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
 
 | To change | Open |
 | --- | --- |
@@ -36,7 +41,7 @@ Open a file, press the pencil, change something and save.
 
 ## 5. Ask people to help
 
-Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it.
+Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it. With [the Chrome extension](extension.md) they get a form instead of a file.
 
 GitHub tells you when somebody suggests something. Look it over, and press **Merge** to publish it.
 

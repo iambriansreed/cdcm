@@ -261,6 +261,14 @@ pre {
     font-weight: 700;
 }
 
+.wide {
+    display: block;
+    width: 100%;
+    height: auto;
+    margin-top: 2rem;
+    border: 1px solid var(--line);
+}
+
 /* steps */
 
 .steps {
@@ -340,6 +348,17 @@ pre {
 .doc h2 {
     margin: 3rem 0 1rem;
     font-size: 1.625rem;
+}
+
+.doc h3 {
+    margin: 2.25rem 0 0.5rem;
+}
+
+.doc img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: 1px solid var(--line);
 }
 
 .doc li {
