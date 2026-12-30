@@ -2,15 +2,17 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSite } from '../dist/index.js';
 
-const parse = (files) =>
+const parseOnly = (files) =>
     parseSite({ paths: Object.keys(files), read: async (path) => files[path] });
+
+/** with the files every site needs */
+const required = { '_layouts/index.html': '', '_data/site.json': '{"title":"Test"}' };
+const parse = (files) => parseOnly({ ...required, ...files });
 
 const lines = ({ problems }) =>
     problems.map(({ level, path, field, message }) => `${level} ${path} ${field ?? '-'} ${message}`);
 
 const person = `---
-layout: page
-content: people
 edit:
   name: { type: text, required: true }
   role: { type: select, options: [Speaker, Organizer], multiple: true }
@@ -21,7 +23,6 @@ edit:
 <h1>{{ page.name }}</h1>`;
 
 const post = `---
-content: posts
 edit:
   title: { type: text, required: true, max: 20 }
   date: date
@@ -36,7 +37,7 @@ const brian = {
 };
 
 test('reads an item made of several files', async () => {
-    const site = await parse({ '_layouts/person.html': person, ...brian });
+    const site = await parse({ 'people/layout.html': person, ...brian });
     assert.deepEqual(lines(site), []);
     assert.equal(site.items.length, 1);
     const [item] = site.items;
@@ -54,8 +55,8 @@ test('reads an item made of several files', async () => {
 
 test('reads an item in one file, and links it to another', async () => {
     const site = await parse({
-        '_layouts/person.html': person,
-        '_layouts/post.html': post,
+        'people/layout.html': person,
+        'posts/layout.html': post,
         ...brian,
         'posts/hello.md': '---\ntitle: Hello\ndate: 2026-12-29\nauthor: brian-reed\n---\n\n# Hi\n\n---\n\nBye',
     });
@@ -69,7 +70,7 @@ test('reads an item in one file, and links it to another', async () => {
 
 test('a page can choose its own editor', async () => {
     const site = await parse({
-        '_layouts/post.html': post.replace('  author: { type: reference, to: people }\n', ''),
+        'posts/layout.html': post.replace('  author: { type: reference, to: people }\n', ''),
         'posts/a.md': '---\ntitle: A\nedit: code\n---\n<b>x</b>',
         'posts/b.md': '---\ntitle: B\nmood: happy\nedit:\n  mood: text\n---\nx',
         'posts/c.md': '---\ntitle: C\nedit: crayon\n---\nx',
@@ -85,8 +86,8 @@ test('a page can choose its own editor', async () => {
 
 test('reports each kind of bad value where it can be fixed', async () => {
     const site = await parse({
-        '_layouts/person.html': person,
-        '_layouts/post.html': post,
+        'people/layout.html': person,
+        'posts/layout.html': post,
         'people/brian-reed/details.json': '{"role":"Speaker","site":"javascript:alert(1)","age":4}',
         'people/brian-reed/Profile.png': '',
         'posts/x.md': '---\ntitle: This title is far too long\ndate: 2026-02-30\nauthor: nobody\n---\n',
@@ -99,13 +100,13 @@ test('reports each kind of bad value where it can be fixed', async () => {
         'error posts/x.md author `nobody` does not match anything in `people`',
         'error posts/x.md date `2026-02-30` is not a date like 2026-12-31',
         'error posts/x.md title is 26 characters long. The limit is 20',
-        'warning people/brian-reed/details.json age is not in the layout, so nobody can edit it',
+        'warning people/brian-reed/details.json age has no field that describes it, so nobody can edit it',
     ]);
 });
 
 test('a broken file is reported once and does not stop the rest', async () => {
     const site = await parse({
-        '_layouts/person.html': person,
+        'people/layout.html': person,
         ...brian,
         'people/bad/details.json': '{"name": "Bad" "x": 1}',
         'people/list/details.json': '[]',
@@ -118,21 +119,24 @@ test('a broken file is reported once and does not stop the rest', async () => {
     assert.match(lines(site)[2], /people\/none - has no details.json/);
 });
 
-test('ignores templates, readmes and private folders', async () => {
+test('ignores templates, readmes, private folders and the list page', async () => {
     const site = await parse({
-        '_layouts/person.html': person,
+        'people/layout.html': person,
         'people/README.md': '# People',
+        'people/index.html': '<h1>Everybody</h1>',
         'people/.template/details.json': '{}',
         'people/_drafts/details.json': '{}',
-        'other/thing.md': 'x',
+        'images/logo.png': '',
     });
     assert.deepEqual(site.items, []);
-    assert.deepEqual(site.problems, []);
+    assert.deepEqual(lines(site), [
+        'warning people/layout.html - is ready, but `people` has no content yet',
+    ]);
 });
 
 test('finds two items with the same address', async () => {
     const site = await parse({
-        '_layouts/p.html': '---\ncontent: p\nedit:\n  slug: text\n---\n',
+        'p/layout.html': '---\nedit:\n  slug: text\n---\n',
         'p/a.json': '{"slug":"same"}',
         'p/b.json': '{"slug":"same"}',
     });
@@ -141,27 +145,23 @@ test('finds two items with the same address', async () => {
 
 test('reports mistakes in a layout', async () => {
     const site = await parse({
-        '_layouts/a.html': '---\ncontent: a\nedit:\n  x: txt\n  y: select\n  z: { type: text, requird: true }\n  w: { type: reference, to: ghosts }\n  v: { type: image, file: ../../secret }\n---\n',
-        '_layouts/b.html': '---\ncontent: a\n---\n',
-        '_layouts/c.html': '---\ncontent: ../up\n---\n',
-        '_layouts/d.html': '---\nfoo: [\n---\n',
-        '_layouts/page.html': '<html>{{ content }}</html>',
+        'a/layout.html':
+            '---\nedit:\n  x: txt\n  y: select\n  z: { type: text, requird: true }\n  w: { type: reference, to: ghosts }\n  v: { type: image, file: ../../secret }\n---\n',
+        'd/layout.html': '---\nfoo: [\n---\n',
     });
     const found = lines(site).join('\n');
-    assert.match(found, /a.html x has an unknown editor `txt`/);
-    assert.match(found, /a.html y needs `options`/);
-    assert.match(found, /a.html z has an unknown setting `requird`/);
-    assert.match(found, /a.html w points to `ghosts`/);
-    assert.match(found, /a.html v has an invalid value for `file`/);
-    assert.match(found, /b.html content `a` is already described by _layouts\/a.html/);
-    assert.match(found, /c.html content must be the name of a folder/);
-    assert.match(found, /d.html - can't be read/);
-    assert.equal(site.problems.length, 8);
+    assert.match(found, /a\/layout.html x has an unknown editor `txt`/);
+    assert.match(found, /a\/layout.html y needs `options`/);
+    assert.match(found, /a\/layout.html z has an unknown setting `requird`/);
+    assert.match(found, /a\/layout.html w points to `ghosts`, which is not a content folder/);
+    assert.match(found, /a\/layout.html v has an invalid value for `file`/);
+    assert.match(found, /d\/layout.html - can't be read/);
+    assert.equal(site.problems.filter(({ level }) => level === 'error').length, 6);
 });
 
 test('checks data files, including lists of groups', async () => {
     const site = await parse({
-        '_layouts/person.html': person,
+        'people/layout.html': person,
         ...brian,
         '_data/menu.edit.yml': 'type: list\nfields:\n  label: { type: text, required: true }\n  url: url\n  who: { type: reference, to: people }\n',
         '_data/menu.json': '[{"label":"Home","url":"/"},{"url":"nope","who":"ghost"}]',
@@ -173,4 +173,69 @@ test('checks data files, including lists of groups', async () => {
         'error _data/menu.json menu[1].who `ghost` does not match anything in `people`',
     ]);
     assert.deepEqual(site.data.find(({ name }) => name === 'free').value, { anything: true });
+});
+
+test('requires a main layout, a titled site and a content folder', async () => {
+    assert.deepEqual(lines(await parseOnly({ 'README.md': '', '_docs/a.md': '', 'assets/a.json': '{}' })), [
+        'error . - needs at least one content folder, such as `pages`',
+        'error _data/site.json - is required. Add this file, with at least a `title`',
+        'error _layouts/index.html - is required. Add this file, with the design of the site',
+    ]);
+    const site = { 'people/layout.html': person, ...brian };
+    for (const empty of ['{}', '', 'null', '[]'])
+        assert.equal(lines(await parse({ ...site, '_data/site.json': empty })).length, 1, empty);
+});
+
+test('site settings can be added to, but always need a title', async () => {
+    const site = await parse({
+        'people/layout.html': person,
+        ...brian,
+        '_data/site.edit.yml': 'type: group\nfields:\n  title: text\n  color: { type: text, required: true }\n',
+        '_data/site.json': '{"url":"https://example.com","extra":1}',
+    });
+    assert.deepEqual(lines(site), [
+        'error _data/site.json site.title is required',
+        'error _data/site.json site.color is required',
+        'warning _data/site.json site.extra has no field that describes it, so nobody can edit it',
+    ]);
+});
+
+test('finds a layout in the folder, then by its name, then the main one', async () => {
+    const layout = (field) => `---\nedit:\n  ${field}: text\n---\n`;
+    const files = {
+        '_layouts/index.html': layout('main'),
+        '_layouts/people.html': layout('shared'),
+        'people/layout.html': layout('own'),
+        'people/brian-reed.json': '{}',
+    };
+    const people = async () => {
+        const site = await parse(files);
+        const [type] = site.types;
+        return [type.layout, Object.keys(type.fields)[0], ...lines(site)];
+    };
+
+    assert.deepEqual(await people(), [
+        'people/layout.html',
+        'own',
+        'warning _layouts/people.html - is not used: people/layout.html comes first',
+    ]);
+    delete files['people/layout.html'];
+    assert.deepEqual(await people(), ['_layouts/people.html', 'shared']);
+    delete files['_layouts/people.html'];
+    assert.deepEqual(await people(), ['_layouts/index.html', 'main']);
+
+    files['_layouts/poeple.html'] = layout('typo');
+    assert.match((await people())[2], /poeple.html - is not used: there is no `poeple` folder/);
+});
+
+test('content works with only a main layout, in files and in folders', async () => {
+    const site = await parse({
+        'pages/about.md': '---\ntitle: About\n---\nHi',
+        'pages/team/body.md': 'Us',
+    });
+    assert.deepEqual(lines(site), []);
+    assert.deepEqual(site.items.map(({ values }) => values), [
+        { title: 'About', body: 'Hi' },
+        { body: 'Us' },
+    ]);
 });

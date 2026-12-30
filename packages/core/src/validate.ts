@@ -124,5 +124,5 @@ export function validateValues(
 
     for (const key of Object.keys(values))
         if (!Object.hasOwn(fields, key))
-            context.report('is not in the layout, so nobody can edit it', prefix + key, 'warning');
+            context.report('has no field that describes it, so nobody can edit it', prefix + key, 'warning');
 }

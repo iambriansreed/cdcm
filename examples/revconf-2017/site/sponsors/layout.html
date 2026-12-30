@@ -1,0 +1,11 @@
+---
+edit:
+  title: { type: text, required: true }
+  slug: { type: text, required: true }
+  url: { type: url, required: true }
+  level: { type: select, required: true, options: [Platinum, Gold, Bronze, Friends of RevConf] }
+  logo: { type: image, file: logo, help: Between 450x450 and 600x600 pixels }
+  summary: { type: wysiwyg, file: company_summary.md }
+---
+<h1>{{ page.title }}</h1>
+{{ page.summary }}

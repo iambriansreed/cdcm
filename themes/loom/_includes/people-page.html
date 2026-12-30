@@ -1,0 +1,12 @@
+<div class="length">
+    <h1 class="big">People</h1>
+    {% assign roles = 'Speaker,Organizer,Volunteer' | split: ',' %}
+    {% for role in roles %}
+    {% assign count = 0 %}
+    {% for person in site.people %}{% if person.role contains role %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
+    {% if count > 0 %}
+    <h2 class="day">{{ role }}s</h2>
+    {% include people-list.html role=role %}
+    {% endif %}
+    {% endfor %}
+</div>

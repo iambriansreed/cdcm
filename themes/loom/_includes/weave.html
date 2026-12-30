@@ -1,0 +1,2 @@
+{%- comment -%} How a session is woven: a different structure for each kind of talk {%- endcomment -%}
+{%- if include.slot.talk -%}weave-{{ include.slot.talk.kind | default: 'talk' | downcase }}{%- else -%}weave-break{%- endif -%}

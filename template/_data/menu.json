@@ -1,0 +1,22 @@
+[
+    {
+        "label": "Schedule",
+        "url": "/schedule/"
+    },
+    {
+        "label": "Talks",
+        "url": "/talks/"
+    },
+    {
+        "label": "Speakers",
+        "url": "/people/"
+    },
+    {
+        "label": "Sponsors",
+        "url": "/sponsors/"
+    },
+    {
+        "label": "Venue",
+        "url": "/venue/"
+    }
+]

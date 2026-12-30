@@ -1,0 +1,18 @@
+---
+edit:
+  name: { type: text, required: true }
+  level: { type: select, options: [Gold, Silver, Bronze], required: true }
+  website: { type: url, required: true }
+  logo: { type: image, file: logo, help: One color with no background works best }
+  about: { type: wysiwyg, file: about.md }
+---
+<article class="piece">
+    <div class="piece-text prose">
+        <h1>{{ page.name }}</h1>
+        {% if page.level %}<p class="kind">{{ page.level }} sponsor</p>{% endif %}
+        {% if page.logo %}<p class="label label-one"><img src="{{ page.logo }}" alt="" /></p>{% endif %}
+        {{ page.about }}
+        {% if page.website %}<p><a href="{{ page.website }}">{{ page.website }}</a></p>{% endif %}
+    </div>
+    <div class="piece-warp" aria-hidden="true">{% include warp.html %}</div>
+</article>

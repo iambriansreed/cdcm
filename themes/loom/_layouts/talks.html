@@ -1,0 +1,27 @@
+---
+edit:
+  title: { type: text, required: true }
+  speakers: { type: reference, to: people, multiple: true, required: true }
+  kind: { type: select, options: [Talk, Keynote, Workshop], required: true }
+  summary: { type: textarea, max: 300, required: true, help: One or two sentences for the list of talks }
+---
+<article class="piece talk-page">
+    <div class="piece-text prose">
+        {% if page.kind %}<p class="kind">{{ page.kind }}</p>{% endif %}
+        <h1>{{ page.title }}</h1>
+        <p class="talk-by">
+            {% for speaker in page.speakers %}<a href="{{ speaker.url }}">{{ speaker.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}
+        </p>
+        {% for slot in site.data.schedule %}{% if slot.talk.url == page.url %}
+        {% capture mins %}{% include minutes.html slot=slot %}{% endcapture %}
+        <p class="slot {% include room.html room=slot.room %} {% include weave.html slot=slot %}" style="--m: {{ mins }}">
+            <strong>{{ slot.start | date: '%A, %B %-d' }}</strong>
+            <span>{{ slot.start | date: '%-I:%M %p' }}{% if slot.end %} to {{ slot.end | date: '%-I:%M %p' }}{% endif %}{% if slot.room %}, {{ slot.room }}{% endif %}</span>
+        </p>
+        {% endif %}{% endfor %}
+        {{ page.body }}
+    </div>
+    <div class="piece-warp" aria-hidden="true">
+        <div class="warp">{% for speaker in page.speakers %}<i class="{% include yarn.html person=speaker %}">{% if speaker.photo %}<b class="{% include art-kind.html src=speaker.photo %}" style="--art: url({{ speaker.photo }})"></b>{% endif %}</i>{% endfor %}</div>
+    </div>
+</article>

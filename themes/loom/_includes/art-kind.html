@@ -1,0 +1,2 @@
+{%- comment -%} A photograph is shown as it is. A drawing in one color is a mask, so the cloth can color it {%- endcomment -%}
+{%- if include.src contains '.jp' or include.src contains '.webp' or include.src contains '.avif' -%}art-photo{%- else -%}art-mask{%- endif -%}

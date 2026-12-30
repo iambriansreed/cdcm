@@ -1,0 +1,5 @@
+type: group
+fields:
+  repo: { type: url, required: true, label: GitHub link }
+  demo: { type: url, required: true, label: Demo link }
+  footer: { type: textarea, label: Footer text }

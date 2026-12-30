@@ -1,0 +1,21 @@
+---
+edit:
+  name: { type: text, required: true }
+  level: { type: select, options: [Gold, Silver, Bronze], required: true }
+  website: { type: url, required: true }
+  logo: { type: image, file: logo, help: One color with no background works best }
+  about: { type: wysiwyg, file: about.md }
+---
+<article>
+    <div class="sheet sponsor">
+        {% include logo.html sponsor=page %}
+        <h1>{% include fit.html text=page.name %}</h1>
+    </div>
+    <div class="bio">
+        <p class="known-for">{{ page.level }} sponsor</p>
+        <div class="text">
+            {{ page.about }}
+            {% if page.website %}<p><a href="{{ page.website }}">{{ page.website }}</a></p>{% endif %}
+        </div>
+    </div>
+</article>

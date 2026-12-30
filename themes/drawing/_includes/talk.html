@@ -1,0 +1,13 @@
+{% assign speaker = include.talk.speakers | first %}
+<li>
+    {% include elevation.html photo=speaker.photo %}
+    <div class="what">
+        <h3><a href="{{ include.talk.url }}">{{ include.talk.title }}</a></h3>
+        <p>{{ include.talk.summary }}</p>
+    </div>
+    <p>{{ include.talk.speakers | map: 'name' | join: ', ' }}</p>
+    <p>{{ include.talk.kind }}</p>
+    <div>{% for slot in site.data.schedule %}{% if slot.talk.url == include.talk.url %}
+        <p class="when"><span>{{ slot.start | date: '%A, %B %-d' }}</span><i class="sep">, </i><span>{{ slot.start | date: '%-I:%M %p' }}</span>{% if slot.room %}<i class="sep">, </i><span>{{ slot.room }}</span>{% endif %}</p>
+    {% endif %}{% endfor %}</div>
+</li>

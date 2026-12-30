@@ -1,0 +1,5 @@
+{%- comment -%} Text that wraps, at the largest size that fits its widest word {%- endcomment -%}
+{%- assign words = include.text | split: ' ' -%}
+{%- assign widest = 50 -%}
+{%- for word in words -%}{%- capture measured -%}{%- include width.html word=word -%}{%- endcapture -%}{%- assign measured = measured | plus: 0 -%}{%- if measured > widest -%}{%- assign widest = measured -%}{%- endif -%}{%- endfor -%}
+<span class="fit" style="--w: {{ widest }}; --all: {{ include.text.size | at_least: 1 }}">{{ include.text }}</span>

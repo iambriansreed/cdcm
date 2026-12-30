@@ -1,0 +1,15 @@
+---
+edit:
+  name: { type: text, required: true }
+  level: { type: select, options: [Gold, Silver, Bronze], required: true }
+  website: { type: url, required: true }
+  logo: { type: image, file: logo, help: One color with no background works best }
+  about: { type: wysiwyg, file: about.md }
+---
+<article class="wrap text">
+    {% if page.logo %}<div class="logo-box"><img src="{{ page.logo }}" alt="" /></div>{% endif %}
+    <h1>{{ page.name }}</h1>
+    <p class="meta">{{ page.level }} sponsor</p>
+    {{ page.about }}
+    <p><a href="{{ page.website }}">{{ page.website }}</a></p>
+</article>

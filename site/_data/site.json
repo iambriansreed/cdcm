@@ -1,0 +1,8 @@
+{
+    "title": "CDCM",
+    "description": "CDCM turns a GitHub repo into a website that anyone can help edit.",
+    "url": "https://cdcm.iambrian.com",
+    "repo": "https://github.com/iambriansreed/cdcm",
+    "demo": "https://demo.cdcm.iambrian.com",
+    "footer": "CDCM stands for community driven content management. Made by Brian Reed."
+}

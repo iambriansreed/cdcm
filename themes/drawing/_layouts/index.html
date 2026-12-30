@@ -1,0 +1,50 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+---
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | default: page.name }} | {{ site.title }}{% endif %}</title>
+        <meta name="description" content="{{ page.description | default: page.summary | default: site.description }}" />
+        <meta name="color-scheme" content="light" />
+        <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+        <link rel="preload" href="/assets/fonts/national-park.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="/assets/style.css" />
+    </head>
+    <body>
+        <a class="skip" href="#drawing">Skip to content</a>
+        <div class="sheet">
+            <header class="title-block">
+                <a class="project" href="/">{{ site.title }}</a>
+                <dl class="particulars">
+                    {% if page.url != '/' %}<div class="this-sheet"><dt>Sheet</dt><dd>{{ page.title | default: page.name }}</dd></div>{% endif %}
+                    {% if site.dates %}<div><dt>Dates</dt><dd>{{ site.dates }}</dd></div>{% endif %}
+                    {% if site.place %}<div><dt>Place</dt><dd>{{ site.place }}</dd></div>{% endif %}
+                </dl>
+                <nav aria-label="Main">
+                    <ul>
+                        {% for link in site.data.menu %}
+                        <li><a href="{{ link.url }}"{% if link.url == page.url %} aria-current="page"{% endif %}>{{ link.label }}</a></li>
+                        {% endfor %}
+                    </ul>
+                </nav>
+                {% if site.tickets %}<a class="tickets" href="{{ site.tickets }}">Get tickets</a>{% endif %}
+            </header>
+            <main id="drawing">
+                {{ content }}
+            </main>
+            <footer class="notes">
+                {% if site.footer %}<p>{{ site.footer }}</p>{% endif %}
+                <ul>
+                    <li><a href="/help-edit/">How to help</a></li>
+                    <li><a href="/code-of-conduct/">Code of conduct</a></li>
+                    {% if page.edit_url %}<li><a href="{{ page.edit_url }}">Suggest a change to this page</a></li>{% endif %}
+                </ul>
+            </footer>
+        </div>
+    </body>
+</html>

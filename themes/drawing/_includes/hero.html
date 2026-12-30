@@ -1,0 +1,25 @@
+<div class="hero">
+    <div class="hero-title">
+        <h1>{{ page.title }}</h1>
+        <p class="dim"><span>{{ site.dates }}{% if site.dates and site.place %}, {% endif %}{{ site.place }}</span></p>
+    </div>
+    <div class="hero-words">
+        {{ page.body }}
+    </div>
+    {% assign slots = site.data.schedule | sort: 'start' %}
+    {% for slot in slots %}{% if slot.talk %}
+    {% assign speaker = slot.talk.speakers | first %}
+    <figure class="opening">
+        <div class="opening-drawing">
+        <p class="height"><time datetime="{{ slot.start }}">{{ slot.start | date: '%-I:%M %p' }}</time><time datetime="{{ slot.end }}">{{ slot.end | date: '%-I:%M %p' }}</time></p>
+        {% include elevation.html photo=speaker.photo %}
+        </div>
+        <figcaption>
+            <a href="{{ slot.talk.url }}">{{ slot.talk.title }}</a>
+            <span>{{ slot.talk.speakers | map: 'name' | join: ', ' }}</span>
+            <span>{{ slot.start | date: '%A, %B %-d' }}{% if slot.room %}, {{ slot.room }}{% endif %}</span>
+        </figcaption>
+    </figure>
+    {% break %}
+    {% endif %}{% endfor %}
+</div>

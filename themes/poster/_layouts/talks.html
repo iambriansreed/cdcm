@@ -1,0 +1,41 @@
+---
+edit:
+  title: { type: text, required: true }
+  speakers: { type: reference, to: people, multiple: true, required: true }
+  kind: { type: select, options: [Talk, Keynote, Workshop], required: true }
+  summary: { type: textarea, max: 300, required: true, help: One or two sentences for the list of talks }
+---
+<article>
+    <div class="sheet talk-poster">
+        {% for speaker in page.speakers limit: 2 %}{% include art.html person=speaker %}{% endfor %}
+        <p class="talk-by"><mark>{{ page.kind }}{% if page.speakers.size > 0 %} by {% include names.html people=page.speakers link=true %}{% endif %}</mark></p>
+        <h1>{% include fit.html text=page.title %}</h1>
+    </div>
+    <div class="talk-body">
+        <div class="when">
+            {% for slot in site.data.schedule %}{% if slot.talk.url == page.url %}
+            <p>
+                <b>{{ slot.start | date: '%-I:%M' }}</b>
+                <span>{{ slot.start | date: '%-I:%M %p' }} to {{ slot.end | date: '%-I:%M %p' }}</span>
+                <span>{{ slot.start | date: '%A, %B %-d' }}</span>
+                {% if slot.room %}<span>{{ slot.room }}</span>{% endif %}
+            </p>
+            {% endif %}{% endfor %}
+        </div>
+        <div class="text">{{ page.body }}</div>
+    </div>
+</article>
+{% if page.speakers.size > 0 %}
+<section>
+    <h2 class="hidden">Speakers</h2>
+    <ul class="wall wall-row">
+        {% for person in page.speakers %}
+        <li class="sheet p{% include pair.html person=person %}">
+            {% include art.html person=person %}
+            <a class="cover" href="{{ person.url }}">{% include stack.html text=person.name %}</a>
+            {% if person.known_for %}<p class="tag"><span>{{ person.known_for }}</span></p>{% endif %}
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+{% endif %}

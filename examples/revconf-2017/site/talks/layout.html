@@ -1,0 +1,12 @@
+---
+edit:
+  title: { type: text, required: true }
+  slug: { type: text, required: true }
+  speaker: { type: reference, to: humans, required: true }
+  # the 2017 readme said 140, but 47 of the 53 published talks went over it
+  summary: { type: textarea, max: 300 }
+  tags: list
+  description: { type: wysiwyg, file: description.md }
+---
+<h1>{{ page.title }}</h1>
+{{ page.description }}

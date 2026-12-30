@@ -1,0 +1,1 @@
+<div class="warp">{% for person in site.people %}{% if person.role contains 'Speaker' %}<i class="y{{ forloop.index0 | modulo: 11 }}"></i>{% endif %}{% endfor %}</div>

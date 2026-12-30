@@ -1,0 +1,2 @@
+{%- comment -%} The number of a person's color pair, 1 to 12, from their place in the list of people {%- endcomment -%}
+{%- for someone in site.people -%}{%- if someone.url == include.person.url -%}{{ forloop.index0 | modulo: 12 | plus: 1 }}{%- endif -%}{%- endfor -%}

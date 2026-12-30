@@ -1,0 +1,7 @@
+{%- comment -%} Where a session crosses its speakers, their picture is woven in {%- endcomment -%}
+{%- assign column = 0 -%}
+{%- for person in site.people -%}{%- if person.role contains 'Speaker' -%}{%- assign column = column | plus: 1 -%}
+{%- for speaker in include.slot.talk.speakers -%}{%- if speaker.url == person.url -%}
+<i class="tile y{{ forloop.parentloop.index0 | modulo: 11 }}" style="grid-column: {{ column }}">{% if person.photo %}<b class="{% include art-kind.html src=person.photo %}" style="--art: url({{ person.photo }})"></b>{% endif %}</i>
+{%- endif -%}{%- endfor -%}
+{%- endif -%}{%- endfor -%}

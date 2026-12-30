@@ -1,0 +1,12 @@
+<ul class="wall">
+    {% for person in site.people %}{% if person.role contains include.role %}
+    <li class="sheet p{% include pair.html person=person %}">
+        {% include art.html person=person %}
+        <a class="cover" href="{{ person.url }}">{% include stack.html text=person.name %}</a>
+        <p class="tag">
+            {% if person.job or person.company %}<span>{{ person.job }}{% if person.job and person.company %}, {% endif %}{{ person.company }}</span>{% endif %}
+            {% if person.years %}<span>{{ person.years }}</span>{% endif %}
+        </p>
+    </li>
+    {% endif %}{% endfor %}
+</ul>

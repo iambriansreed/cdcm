@@ -1,0 +1,21 @@
+name: Build a CDCM website
+description: Checks the content of a repo and builds a static website from it
+author: iambriansreed
+
+inputs:
+    folder:
+        description: The folder that holds the website
+        default: '.'
+    theme:
+        description: A folder with the design to use, if it isn't the website's own. Relative to the website's folder
+        default: ''
+    output:
+        description: Where to put the built website. Defaults to _site in that folder
+        default: ''
+    base-path:
+        description: The path the website is published under, such as /my-website
+        default: ''
+
+runs:
+    using: node24
+    main: action/main.js

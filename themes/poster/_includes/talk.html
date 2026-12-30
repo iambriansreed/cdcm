@@ -1,0 +1,8 @@
+<li class="sheet talk p{% include pair.html person=include.talk.speakers[0] %}">
+    {% for speaker in include.talk.speakers limit: 2 %}{% include art.html person=speaker %}{% endfor %}
+    <h3><a class="cover" href="{{ include.talk.url }}">{% include fit.html text=include.talk.title %}</a></h3>
+    <div class="talk-facts">
+        <p class="talk-who"><mark>{{ include.talk.kind }}{% if include.talk.speakers.size > 0 %} by {% include names.html people=include.talk.speakers %}{% endif %}</mark></p>
+        <p><mark>{{ include.talk.summary }}</mark></p>
+    </div>
+</li>

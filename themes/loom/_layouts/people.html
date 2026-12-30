@@ -1,0 +1,43 @@
+---
+edit:
+  name: { type: text, required: true }
+  role:
+    type: select
+    multiple: true
+    required: true
+    options: [Speaker, Organizer, Volunteer]
+  job: { type: text, label: Job title }
+  company: text
+  years: { type: text, help: "Such as 1868 to 1928" }
+  known_for: { type: text, label: Known for }
+  website: url
+  photo: { type: image, file: photo, help: A square picture works best. One color with no background can be tinted by the theme }
+  bio: { type: wysiwyg, file: bio.md }
+---
+{% capture yarn %}{% include yarn.html person=page %}{% endcapture %}
+<article class="person {{ yarn }}">
+    <div class="person-cloth" aria-hidden="true">
+        {% if page.photo %}<div class="repeat {% include art-kind.html src=page.photo %}" style="--art: url({{ page.photo }})"></div>{% endif %}
+    </div>
+    <div class="person-text prose">
+        <h1>{{ page.name }}</h1>
+        <dl class="facts">
+            {% if page.years %}<div><dt>Years</dt><dd>{{ page.years }}</dd></div>{% endif %}
+            {% if page.job or page.company %}<div><dt>Work</dt><dd>{{ page.job }}{% if page.job and page.company %}, {% endif %}{{ page.company }}</dd></div>{% endif %}
+            {% if page.known_for %}<div><dt>Known for</dt><dd>{{ page.known_for }}</dd></div>{% endif %}
+            {% if page.website %}<div><dt>Website</dt><dd><a href="{{ page.website }}">{{ page.website }}</a></dd></div>{% endif %}
+        </dl>
+        {{ page.bio }}
+
+        {% assign count = 0 %}
+        {% for talk in site.talks %}{% for speaker in talk.speakers %}{% if speaker.url == page.url %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}{% endfor %}
+        {% if count > 0 %}
+        <h2>Talks</h2>
+            <ul class="talks">
+                {% for talk in site.talks %}{% for speaker in talk.speakers %}{% if speaker.url == page.url %}
+                {% include talk.html talk=talk %}
+                {% endif %}{% endfor %}{% endfor %}
+            </ul>
+        {% endif %}
+    </div>
+</article>

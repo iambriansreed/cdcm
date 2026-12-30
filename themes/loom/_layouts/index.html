@@ -1,0 +1,48 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+---
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | default: page.name }} | {{ site.title }}{% endif %}</title>
+        <meta name="description" content="{{ page.description | default: page.summary | default: site.description }}" />
+        <meta name="theme-color" content="#0d2a26" />
+        <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+        <link rel="preload" href="/assets/fonts/handjet.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="/assets/style.css" />
+    </head>
+    {% assign warps = 0 %}{% for person in site.people %}{% if person.role contains 'Speaker' %}{% assign warps = warps | plus: 1 %}{% endif %}{% endfor %}
+    {% comment %} A long menu doesn't fit down the side, so it stays across the top {% endcomment %}
+    <body{% if site.data.menu.size < 8 %} class="upright"{% endif %} style="--warps: {{ warps | at_least: 1 }}">
+        <a class="skip" href="#main">Skip to content</a>
+        <header class="selvedge">
+            <a class="site-title" href="/"{% if page.url == '/' %} aria-current="page"{% endif %}>{{ site.title }}</a>
+            <nav aria-label="Main">
+                {% for link in site.data.menu %}
+                <a href="{{ link.url }}"{% if link.url == page.url %} aria-current="page"{% endif %}>{{ link.label }}</a>
+                {% endfor %}
+            </nav>
+        </header>
+        <div class="bolt">
+            <main id="main">
+                {{ content }}
+            </main>
+            <footer class="hem">
+                <div class="hem-text">
+                    {% if site.footer %}<p>{{ site.footer }}</p>{% endif %}
+                    <ul>
+                        <li><a href="/help-edit/">How to help</a></li>
+                        <li><a href="/code-of-conduct/">Code of conduct</a></li>
+                        {% if page.edit_url %}<li><a href="{{ page.edit_url }}">Suggest a change to this page</a></li>{% endif %}
+                    </ul>
+                </div>
+                <div class="fringe" aria-hidden="true">{% include warp.html %}</div>
+            </footer>
+        </div>
+        <p class="selvedge-far"><span>{{ site.dates }}</span> <span>{{ site.place }}</span>{% if site.tickets %} <a href="{{ site.tickets }}">Get tickets</a>{% endif %}</p>
+    </body>
+</html>

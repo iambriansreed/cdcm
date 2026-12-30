@@ -1,0 +1,4 @@
+<span class="elevation{% unless include.photo %} is-void{% endunless %}">
+    {% if include.photo contains '.svg' %}<span class="figure" style="--art: url({{ include.photo }})"></span>
+    {% elsif include.photo %}<img src="{{ include.photo }}" alt="" loading="lazy" />{% endif %}
+</span>

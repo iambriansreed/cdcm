@@ -1,0 +1,7 @@
+type: list
+fields:
+  talk: { type: reference, to: talks, help: "Choose a talk, or leave this empty and give it a title" }
+  title: { type: text, help: "For anything that isn't a talk, such as lunch" }
+  start: { type: datetime, required: true }
+  end: { type: datetime, required: true }
+  room: text

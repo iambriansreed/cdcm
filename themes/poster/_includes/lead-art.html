@@ -1,0 +1,6 @@
+{%- comment -%} The biggest picture on the site belongs to whoever opens the conference {%- endcomment -%}
+{%- assign slots = site.data.schedule | sort: 'start' -%}
+{%- assign lead = nil -%}
+{%- for slot in slots -%}{%- unless lead -%}{%- if slot.talk.speakers[0].photo -%}{%- assign lead = slot.talk.speakers[0] -%}{%- endif -%}{%- endunless -%}{%- endfor -%}
+{%- unless lead -%}{%- assign lead = site.people | first -%}{%- endunless -%}
+{%- if lead -%}{%- include art.html person=lead class=include.class -%}{%- endif -%}

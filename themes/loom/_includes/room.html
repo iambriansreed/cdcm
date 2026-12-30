@@ -1,0 +1,3 @@
+{%- comment -%} The color of a room: its place in the schedule, in a repeat of five {%- endcomment -%}
+{%- assign rooms = site.data.schedule | map: 'room' | uniq -%}
+{%- for room in rooms -%}{%- if room == include.room -%}r{{ forloop.index0 | modulo: 5 }}{%- endif -%}{%- endfor -%}

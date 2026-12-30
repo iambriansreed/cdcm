@@ -1,0 +1,17 @@
+[
+    {"title": "Doors and coffee", "start": "2027-06-03T08:30", "end": "2027-06-03T09:30", "room": "Foyer"},
+    {"talk": "the-whole-room", "start": "2027-06-03T09:30", "end": "2027-06-03T10:30", "room": "Main hall"},
+    {"talk": "one-chair-many-tries", "start": "2027-06-03T11:00", "end": "2027-06-03T12:00", "room": "Main hall"},
+    {"talk": "start-with-the-thread", "start": "2027-06-03T11:00", "end": "2027-06-03T13:00", "room": "Workshop"},
+    {"title": "Lunch", "start": "2027-06-03T13:00", "end": "2027-06-03T14:00", "room": "Foyer"},
+    {"talk": "a-table-that-comes-to-you", "start": "2027-06-03T14:00", "end": "2027-06-03T14:45", "room": "Main hall"},
+    {"talk": "on-top-of-the-waterfall", "start": "2027-06-03T15:00", "end": "2027-06-03T15:45", "room": "Main hall"},
+    {"title": "Drinks", "start": "2027-06-03T17:00", "end": "2027-06-03T19:00", "room": "Courtyard"},
+    {"title": "Doors and coffee", "start": "2027-06-04T09:00", "end": "2027-06-04T10:00", "room": "Foyer"},
+    {"talk": "smaller-than-a-stamp", "start": "2027-06-04T10:00", "end": "2027-06-04T10:45", "room": "Main hall"},
+    {"talk": "light-weighs-nothing", "start": "2027-06-04T11:00", "end": "2027-06-04T11:45", "room": "Main hall"},
+    {"talk": "small-rooms-big-mountains", "start": "2027-06-04T11:00", "end": "2027-06-04T11:45", "room": "Workshop"},
+    {"title": "Lunch", "start": "2027-06-04T12:00", "end": "2027-06-04T13:00", "room": "Foyer"},
+    {"talk": "leave-the-ground-open", "start": "2027-06-04T13:00", "end": "2027-06-04T14:00", "room": "Main hall"},
+    {"title": "Closing and thanks", "start": "2027-06-04T14:00", "end": "2027-06-04T14:30", "room": "Main hall"}
+]

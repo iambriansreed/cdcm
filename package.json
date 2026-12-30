@@ -4,11 +4,23 @@
     "type": "module",
     "description": "Community driven content management: websites built from JSON, markdown and images in a GitHub repo",
     "license": "ISC",
-    "engines": { "node": ">=22.12" },
-    "workspaces": ["packages/*"],
+    "engines": {
+        "node": ">=22.12"
+    },
+    "workspaces": [
+        "packages/core",
+        "packages/cli"
+    ],
     "scripts": {
         "build": "npm run build --workspaces",
         "test": "npm test --workspaces",
+        "dev": "npm run build && node action/bin.js dev template --theme themes/plain",
         "example": "npm run build && node examples/revconf-2017/run.js"
-    }
+    },
+    "bin": {
+        "cdcm": "action/bin.js"
+    },
+    "files": [
+        "action"
+    ]
 }

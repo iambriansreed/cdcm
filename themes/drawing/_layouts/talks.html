@@ -1,0 +1,28 @@
+---
+edit:
+  title: { type: text, required: true }
+  speakers: { type: reference, to: people, multiple: true, required: true }
+  kind: { type: select, options: [Talk, Keynote, Workshop], required: true }
+  summary: { type: textarea, max: 300, required: true, help: One or two sentences for the list of talks }
+---
+<article class="talk">
+    <h1>{{ page.title }}</h1>
+    <p class="lead">{{ page.kind }}{% if page.speakers.size > 0 %} by {% for speaker in page.speakers %}<a href="{{ speaker.url }}">{{ speaker.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}{% endif %}</p>
+    <div class="talk-sheet">
+        <div class="talk-words">{{ page.body }}</div>
+        <div class="talk-plans">
+            {% for slot in site.data.schedule %}{% if slot.talk.url == page.url %}
+            {% include key-plan.html slot=slot %}
+            {% endif %}{% endfor %}
+        </div>
+    </div>
+</article>
+
+{% if page.speakers.size > 0 %}
+<section>
+    <h2 class="drawing-title">{% if page.speakers.size > 1 %}Speakers{% else %}Speaker{% endif %}</h2>
+    <ul class="people">
+        {% for person in page.speakers %}{% include person.html person=person %}{% endfor %}
+    </ul>
+</section>
+{% endif %}

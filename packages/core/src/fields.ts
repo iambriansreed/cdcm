@@ -47,7 +47,7 @@ export function readField(name: string, raw: unknown, report: Report): Field | u
     if (settings.fields !== undefined) field.fields = readFields(settings.fields, report, name);
 
     if (field.type === 'select' && !field.options) report('needs `options`', name);
-    if (field.type === 'reference' && !field.to) report('needs `to`, a content type', name);
+    if (field.type === 'reference' && !field.to) report('needs `to`, a content folder', name);
     if (field.type === 'group' && !field.fields) report('needs `fields`', name);
 
     return field as Field;

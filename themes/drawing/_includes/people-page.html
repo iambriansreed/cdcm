@@ -1,0 +1,15 @@
+<h1>{{ page.title }}</h1>
+{% assign roles = 'Speaker,Organizer,Volunteer' | split: ',' %}
+{% for role in roles %}
+{% assign count = 0 %}
+{% for person in site.people %}{% if person.role contains role %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
+{% if count > 0 %}
+<section>
+    {% assign heading = role | append: 's' %}
+    {% if heading != page.title %}<h2 class="drawing-title">{{ heading }}</h2>{% endif %}
+    <ul class="people">
+        {% for person in site.people %}{% if person.role contains role %}{% include person.html person=person %}{% endif %}{% endfor %}
+    </ul>
+</section>
+{% endif %}
+{% endfor %}

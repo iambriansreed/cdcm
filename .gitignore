@@ -3,3 +3,5 @@ dist
 .DS_Store
 *.tgz
 .tmp
+_site
+_out

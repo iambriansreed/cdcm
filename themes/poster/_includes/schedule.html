@@ -1,0 +1,29 @@
+{% assign slots = site.data.schedule | sort: 'start' %}
+{% assign day = '' %}
+<div class="days">
+{% for slot in slots %}
+{% assign slot_day = slot.start | date: '%A, %B %-d' %}
+{% if slot_day != day %}
+{% unless forloop.first %}</ol>{% endunless %}
+<h3 class="day">{% include fit.html text=slot_day %}</h3>
+<ol class="schedule">
+{% endif %}
+    {% assign together = 0 %}{% for other in slots %}{% if other.start == slot.start %}{% assign together = together | plus: 1 %}{% endif %}{% endfor %}
+    {% assign starts = slot.start | date: '%s' %}{% assign ends = slot.end | default: slot.start | date: '%s' %}{% assign minutes = ends | minus: starts | divided_by: 60 | at_least: 0 | at_most: 180 %}
+    <li class="slot {% if slot.talk %}sheet p{% include pair.html person=slot.talk.speakers[0] %}{% else %}break{% endif %}" style="--minutes: {{ minutes }}; --span: {{ 12 | divided_by: together | at_least: 3 }}">
+        {% if slot.talk.speakers[0] %}{% include art.html person=slot.talk.speakers[0] %}{% endif %}
+        <p class="time"><time datetime="{{ slot.start }}"><b>{{ slot.start | date: '%-I:%M' }}</b> <span class="ampm">{{ slot.start | date: '%p' }}</span></time> {% if slot.end %}<span class="until"><mark>to {{ slot.end | date: '%-I:%M %p' }}</mark></span>{% endif %}</p>
+        <div class="what">
+            {% if slot.talk %}
+            <a class="cover" href="{{ slot.talk.url }}">{{ slot.talk.title }}</a>
+            <p><mark>{% include names.html people=slot.talk.speakers %}</mark></p>
+            {% else %}
+            <p class="break-title">{{ slot.title }}</p>
+            {% endif %}
+        </div>
+        {% if slot.room %}<p class="room"><mark>{{ slot.room }}</mark></p>{% endif %}
+    </li>
+{% if forloop.last %}</ol>{% endif %}
+{% assign day = slot_day %}
+{% endfor %}
+</div>

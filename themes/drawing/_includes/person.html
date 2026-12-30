@@ -1,0 +1,9 @@
+<li>
+    <a href="{{ include.person.url }}">
+        {% include elevation.html photo=include.person.photo %}
+        {% if include.person.years %}<span class="dim"><span>{{ include.person.years }}</span></span>{% endif %}
+        <b>{{ include.person.name }}</b>
+    </a>
+    {% if include.person.job or include.person.company %}<p>{{ include.person.job }}{% if include.person.job and include.person.company %}, {% endif %}{{ include.person.company }}</p>{% endif %}
+    {% if include.person.known_for %}<p class="quiet">{{ include.person.known_for }}</p>{% endif %}
+</li>

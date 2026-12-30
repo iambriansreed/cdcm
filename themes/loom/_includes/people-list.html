@@ -1,0 +1,31 @@
+{% comment %} Each band runs from the year somebody was born to the year they died, when `years` says so {% endcomment %}
+{% assign low = 9999 %}{% assign high = 0 %}
+{% for person in site.people %}{% if person.role contains include.role %}
+{% assign years = person.years | split: ' to ' %}
+{% if years.size == 2 %}
+{% assign born = years[0] | plus: 0 %}{% assign died = years[1] | plus: 0 %}
+{% if born > 1000 and died > born %}
+{% if born < low %}{% assign low = born %}{% endif %}{% if died > high %}{% assign high = died %}{% endif %}
+{% endif %}{% endif %}
+{% endif %}{% endfor %}
+{% assign span = high | minus: low %}
+<ul class="bands">
+    {% for person in site.people %}{% if person.role contains include.role %}
+    {% assign start = 0 %}{% assign width = 100 %}
+    {% assign years = person.years | split: ' to ' %}
+    {% if years.size == 2 and span > 0 %}
+    {% assign born = years[0] | plus: 0 %}{% assign died = years[1] | plus: 0 %}
+    {% if born > 1000 and died > born %}
+    {% assign start = born | minus: low | times: 100.0 | divided_by: span | round: 2 %}
+    {% assign width = died | minus: born | times: 100.0 | divided_by: span | round: 2 %}
+    {% endif %}{% endif %}
+    <li class="y{{ forloop.index0 | modulo: 11 }}">
+        <div class="band-text">
+            <h3><a href="{{ person.url }}">{{ person.name }}</a></h3>
+            <p>{{ person.job }}{% if person.job and person.company %}, {% endif %}{{ person.company }}{% if person.years %}{% if person.job or person.company %}, {% endif %}{{ person.years }}{% endif %}</p>
+            {% if person.known_for %}<p>{{ person.known_for }}</p>{% endif %}
+        </div>
+        <div class="band-run" aria-hidden="true"><i style="--start: {{ start }}%; --width: {{ width }}%">{% if person.photo %}<b class="{% include art-kind.html src=person.photo %}" style="--art: url({{ person.photo }})"></b>{% endif %}</i></div>
+    </li>
+    {% endif %}{% endfor %}
+</ul>

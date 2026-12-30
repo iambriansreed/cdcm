@@ -1,0 +1,61 @@
+# Checks every pull request, and publishes the website when main changes.
+name: Publish website
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    pages: read
+
+concurrency:
+    group: publish-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        outputs:
+            publish: ${{ steps.pages.outputs.publish }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Look up the website's address
+              id: pages
+              if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url); then
+                      echo "publish=true" >> "$GITHUB_OUTPUT"
+                      echo "path=$(echo "$url" | sed -E 's#^https?://[^/]+/?##')" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "::warning::The website is not published yet. Go to Settings, then Pages, and choose GitHub Actions as the source. Then run this again."
+                  fi
+
+            - name: Check and build
+              uses: iambriansreed/cdcm@v1
+              with:
+                  base-path: ${{ steps.pages.outputs.path }}
+
+            - uses: actions/upload-pages-artifact@v5
+              if: steps.pages.outputs.publish == 'true'
+              with:
+                  path: _site
+
+    publish:
+        needs: build
+        if: needs.build.outputs.publish == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deploy.outputs.page_url }}
+        steps:
+            - id: deploy
+              uses: actions/deploy-pages@v5

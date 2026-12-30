@@ -1,0 +1,4 @@
+{% assign title = page.title | default: 'Sponsors' %}
+{% include band.html tag='h1' text=title %}
+<h2 class="hidden">By level</h2>
+{% include sponsors-list.html %}

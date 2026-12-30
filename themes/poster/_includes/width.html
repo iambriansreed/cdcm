@@ -1,0 +1,15 @@
+{%- comment -%} About how wide a word is in Passion One, in hundredths of its size, so CSS can set it to the full width. Change the numbers if you change the font {%- endcomment -%}
+{%- assign letters = include.word | split: '' -%}
+{%- assign width = 0 -%}
+{%- for letter in letters -%}
+{%- case letter -%}
+{%- when '.', ',', ':', ';', '!', "'", '’' -%}{%- assign width = width | plus: 25 -%}
+{%- when 'i', 'j', 'l', 'f', 'I' -%}{%- assign width = width | plus: 30 -%}
+{%- when 't', 'r', 'J', '1', 'c', '-', '?', 'L' -%}{%- assign width = width | plus: 37 -%}
+{%- when 's', 'z', 'C', '7', 'F', 'E', 'T', '2', '5', '3', 'S' -%}{%- assign width = width | plus: 52 -%}
+{%- when 'B', 'D', 'H', 'U', 'V', 'N', 'X', 'A', 'K', 'O', 'Q', 'G', 'R', '&', 'w' -%}{%- assign width = width | plus: 66 -%}
+{%- when 'm', 'M', 'W' -%}{%- assign width = width | plus: 85 -%}
+{%- else -%}{%- assign width = width | plus: 57 -%}
+{%- endcase -%}
+{%- endfor -%}
+{{ width | at_least: 50 }}
