@@ -11,12 +11,14 @@ import { Preview } from './preview.tsx';
 import { pageFor } from './render.ts';
 import { FormPage, FormsPage } from './forms.tsx';
 import { AddressPage } from './address.tsx';
+import { Home } from './home.tsx';
 import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { codeName, humanize, isCode, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
 import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
-import { addressOf, backToThisTab, endGuide, forgetCode, gitHubTab, openEditor, openGitHub, openGuide } from './tabs.ts';
+import * as store from './store.ts';
+import { addressOf, backToThisTab, closeTab, endGuide, forgetCode, gitHubTab, IS_WEBSITE, onGo, openEditor, openGitHub, openGuide } from './tabs.ts';
 import type { Values } from './write.ts';
 
 const params = new URLSearchParams(location.search);
@@ -31,9 +33,9 @@ const tell = (message: { cdcm: 'close' } | { cdcm: 'show'; height: number }) => 
 const close = () => tell({ cdcm: 'close' });
 
 const storage = {
-    load: async (key: string) => (await chrome.storage.local.get(key))[key] as Draft | undefined,
+    load: (key: string) => store.load<Draft>(key),
     save: async (key: string, draft: Draft | undefined) =>
-        draft ? chrome.storage.local.set({ [key]: draft }) : chrome.storage.local.remove(key),
+        draft ? store.save(key, draft) : store.forget(key),
 };
 
 const isSignOut = (error: unknown) =>
@@ -45,6 +47,7 @@ function App() {
     if (signedIn === undefined) return null;
     if (!signedIn) return <SignInPage onDone={() => setSignedIn(true)} />;
     const leave = () => void signOut().then(() => setSignedIn(false));
+    if (!owner && IS_WEBSITE && !params.has('new')) return <Home onSignOut={leave} />;
     if (!owner) return <NewWebsite onSignOut={leave} />;
     return <Loader onSignOut={leave} />;
 }
@@ -127,11 +130,12 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
             const code = await askForCode();
             if (control.signal.aborted) return;
             setCode(code);
-            tab.current = await openGitHub(code);
+            // a website opens it from the button that copies the code
+            if (!IS_WEBSITE) tab.current = await openGitHub(code);
             await waitForSignIn(code, control.signal);
             const done = await gitHubTab(tab.current);
             // from the editor's own tab, closing GitHub's leads back here
-            if (!isTooltip && done !== undefined) await chrome.tabs.remove(done);
+            if (!isTooltip && done !== undefined) await closeTab(done);
             onDone(done);
         } catch (problem) {
             if (control.signal.aborted) return;
@@ -146,14 +150,18 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
             {code ? (
                 <>
                     <h1>Finish on GitHub</h1>
-                    <p>GitHub is open in a new tab. It asks for this code, which is there for you to copy too.</p>
+                    <p>{IS_WEBSITE ? 'GitHub asks for this code. Copy it, and paste it there.' : 'GitHub is open in a new tab. It asks for this code, which is there for you to copy too.'}</p>
                     <p class="signin-code">{code.user}</p>
                     <p role="status">When GitHub says yes, the editor opens by itself.</p>
-                    <button type="button" onClick={() => void openGitHub(code).then((id) => (tab.current = id))}>Open GitHub again</button>
+                    {IS_WEBSITE ? (
+                        <button type="button" class="primary" onClick={() => void navigator.clipboard.writeText(code.user).catch(() => {}).then(() => openGitHub(code))}>Copy it and open GitHub</button>
+                    ) : (
+                        <button type="button" onClick={() => void openGitHub(code).then((id) => (tab.current = id))}>Open GitHub again</button>
+                    )}
                 </>
             ) : (
                 <>
-                    <h1>{owner ? `Edit ${name}` : 'Make a website'}</h1>
+                    <h1>{owner ? `Edit ${name}` : IS_WEBSITE && !params.has('new') ? 'Edit your websites' : 'Make a website'}</h1>
                     <p>
                         {owner
                             ? 'Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.'
@@ -316,12 +324,9 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     }, [here]);
     useEffect(() => {
         document.title = `Edit ${title ?? model.repo.name}`;
-        // the button on GitHub was pressed again, maybe on another page
-        const listen = (message: { cdcm?: string; repo?: string; path?: string }) => {
-            if (message.cdcm === 'go' && message.repo === repoName && message.path) void go(findStart(model, message.path));
-        };
-        chrome.runtime.onMessage.addListener(listen);
-        return () => chrome.runtime.onMessage.removeListener(listen);
+        return onGo(({ repo, path }) => {
+            if (repo === repoName && path) void go(findStart(model, path));
+        });
     }, []);
 
     // it moves when they give it a domain

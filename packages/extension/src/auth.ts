@@ -1,6 +1,8 @@
 // Signing in with a code, so there's no server and no password to keep.
 // The token stays in this browser.
 import { CLIENT_ID, SCOPE } from './config.ts';
+import * as store from './store.ts';
+import { SIGN_IN } from './tabs.ts';
 
 const KEY = 'signIn';
 
@@ -8,16 +10,16 @@ const KEY = 'signIn';
 type SignIn = { token: string; refresh?: string; expires?: number };
 type Tokens = { access_token?: string; refresh_token?: string; expires_in?: number; error?: string };
 
-const load = async () => (await chrome.storage.local.get(KEY))[KEY] as SignIn | undefined;
+const load = () => store.load<SignIn>(KEY);
 export const isSignedIn = async () => Boolean(await load());
 /** and forget which organizations they used. See new.tsx */
-export const signOut = () => chrome.storage.local.remove([KEY, 'organizations']);
+export const signOut = () => store.forget(KEY, 'organizations');
 
 async function keep(tokens: Tokens): Promise<string> {
     const signIn: SignIn = { token: tokens.access_token! };
     if (tokens.refresh_token) signIn.refresh = tokens.refresh_token;
     if (tokens.expires_in) signIn.expires = Date.now() + tokens.expires_in * 1000;
-    await chrome.storage.local.set({ [KEY]: signIn });
+    await store.save(KEY, signIn);
     return signIn.token;
 }
 
@@ -47,7 +49,7 @@ export class SignedOut extends Error {
 export type Code = { user: string; url: string; device: string; seconds: number; expires: number };
 
 async function post<T>(path: string, body: Record<string, string>): Promise<T> {
-    const response = await fetch(`https://github.com/login/${path}`, {
+    const response = await fetch(SIGN_IN + path, {
         method: 'POST',
         credentials: 'omit',
         headers: { Accept: 'application/json', 'Content-Type': 'application/json' },

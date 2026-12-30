@@ -9,6 +9,7 @@ import { GitHub, GitHubError, NotAllowed } from './github.ts';
 import { Mistake } from './mistake.tsx';
 import { addressOfSite } from './publishing.ts';
 import { CLIENT_ID } from './config.ts';
+import * as store from './store.ts';
 import { addressOf, backToThisTab, endGuide, openGuide } from './tabs.ts';
 
 const github = new GitHub(currentToken);
@@ -27,10 +28,10 @@ type State =
 
 /** a later sign-in may show fewer organizations, so the form keeps the ones it saw */
 async function allOrganizations(login: string, more: string[] = []): Promise<{ names: string[]; isAll: boolean }> {
-    const { organizations = [] } = (await chrome.storage.local.get('organizations')) as { organizations?: string[] };
+    const organizations = (await store.load<string[]>('organizations')) ?? [];
     const { names, isAll } = await github.organizations(login);
     const all = [...new Set([...names, ...organizations, ...more])].sort((a, b) => a.localeCompare(b));
-    await chrome.storage.local.set({ organizations: all });
+    await store.save('organizations', all);
     return { names: all, isAll };
 }
 

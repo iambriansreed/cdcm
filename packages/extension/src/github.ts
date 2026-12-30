@@ -28,6 +28,8 @@ export type Repo = {
     archived: boolean;
 };
 
+export type Listed = { owner: string; name: string };
+
 export type TreeFile = { path: string; sha: string };
 export type Snapshot = { commit: string; tree: string; files: TreeFile[] };
 
@@ -84,6 +86,18 @@ export class GitHub {
     }
 
     user = () => this.#call<{ login: string; avatar_url: string }>('/user');
+
+    /** the public CDCM websites somebody can change, the newest work first */
+    async websites(): Promise<Listed[]> {
+        type Node = { name: string; owner: { login: string }; site: unknown };
+        const query = `query { viewer { repositories(first: 100, privacy: PUBLIC, isArchived: false, orderBy: { field: PUSHED_AT, direction: DESC },
+            affiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER], ownerAffiliations: [OWNER, COLLABORATOR, ORGANIZATION_MEMBER]) {
+            nodes { name owner { login } site: object(expression: "HEAD:_data/site.json") { __typename } } } } }`;
+        type Answer = { data?: { viewer: { repositories: { nodes: Node[] } } }; errors?: { message: string }[] };
+        const answer = await this.#call<Answer>('/graphql', 'POST', { query });
+        if (!answer.data) throw new GitHubError(`GitHub said: ${answer.errors?.[0]?.message ?? 'nothing'}`, 0);
+        return answer.data.viewer.repositories.nodes.filter(({ site }) => site).map(({ name, owner }) => ({ owner: owner.login, name }));
+    }
 
     /** whose name this is on GitHub, if anybody's */
     async account(name: string): Promise<'User' | 'Organization' | undefined> {

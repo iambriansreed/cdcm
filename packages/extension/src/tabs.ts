@@ -1,6 +1,10 @@
 // Opening the editor in a tab of its own, and GitHub's page for the code
 import type { Code } from './auth.ts';
 
+/** the web app has its own version of this file: web/tabs.ts */
+export const IS_WEBSITE: boolean = false;
+export const SIGN_IN = 'https://github.com/login/';
+
 /** without a repo it's the form for a new website */
 export type Target = { repo: string; path: string };
 
@@ -43,6 +47,8 @@ export async function gitHubTab(id: number | undefined) {
     return tab?.url?.startsWith('https://github.com/login/device') ? id : undefined;
 }
 
+export const closeTab = (id: number) => chrome.tabs.remove(id);
+
 /** something they have to do on GitHub's own pages. See guide.ts */
 export type Guide = { kind: 'organization' | 'grant' | 'copy' | 'pages' | 'domain'; owner: string; name?: string; domain?: string };
 
@@ -56,4 +62,13 @@ export const endGuide = () => chrome.storage.session.remove('guide');
 export async function backToThisTab() {
     const tab = await chrome.tabs.getCurrent();
     if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
+}
+
+/** the button on GitHub was pressed again, maybe on another page */
+export function onGo(go: (target: Target) => void) {
+    const listen = (message: Partial<Target> & { cdcm?: string }) => {
+        if (message.cdcm === 'go') go({ repo: message.repo ?? '', path: message.path ?? '' });
+    };
+    chrome.runtime.onMessage.addListener(listen);
+    return () => chrome.runtime.onMessage.removeListener(listen);
 }

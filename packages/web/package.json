@@ -1,0 +1,16 @@
+{
+    "name": "@iambriansreed/cdcm-web",
+    "version": "0.0.0",
+    "private": true,
+    "description": "The CDCM editor as a web app, with the small server its sign-in needs",
+    "type": "module",
+    "license": "ISC",
+    "engines": { "node": ">=22.18" },
+    "scripts": {
+        "build": "node build.js",
+        "start": "node server.js",
+        "test": "npm run build && node --test \"test/*.test.js\""
+    },
+    "dependencies": { "@iambriansreed/cdcm-extension": "0.3.0" },
+    "devDependencies": { "esbuild": "^0.28.2" }
+}

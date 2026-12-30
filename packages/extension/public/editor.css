@@ -300,3 +300,8 @@ h2.next { margin-top: 2rem; }
 .preview .problems, .preview .note { margin-bottom: 1rem; }
 .planned { display: flex; align-items: center; gap: .9rem; padding: .6rem .5rem; }
 .planned small { display: block; color: var(--muted); font-size: .875rem; }
+
+/* the web app's front page */
+a.choice { color: inherit; text-decoration: none; }
+a.choice span { color: var(--muted); font-size: .875rem; }
+.notice .row { margin-top: 1.5rem; }

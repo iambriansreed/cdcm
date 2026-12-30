@@ -10,12 +10,14 @@
     "workspaces": [
         "packages/core",
         "packages/cli",
-        "packages/extension"
+        "packages/extension",
+        "packages/web"
     ],
     "scripts": {
         "build": "npm run build --workspaces",
         "test": "npm test --workspaces",
         "dev": "npm run build && node action/bin.js dev template --theme themes/plain",
+        "web": "npm run build && node packages/web/server.js",
         "example": "npm run build && node examples/revconf-2017/run.js"
     },
     "bin": {
