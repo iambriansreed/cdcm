@@ -181,11 +181,16 @@ test('pages know where to suggest a change when GitHub builds them', () => {
         '_layouts/index.html': '[{{ page.edit_url }}]',
     });
     const read = (name) => fs.readFileSync(path.join(dir, '_site', name), 'utf-8');
-    const github = { GITHUB_SERVER_URL: '', GITHUB_REPOSITORY: 'o/r', GITHUB_REF_NAME: 'main' };
+    const github = { GITHUB_SERVER_URL: '', GITHUB_REPOSITORY: 'o/r', GITHUB_REF_NAME: 'main', GITHUB_WORKSPACE: dir };
 
     run(BIN, ['build', dir], { ...github, GITHUB_SERVER_URL: 'https://github.com' });
     assert.equal(read('index.html'), '[https://github.com/o/r/edit/main/pages/index.md]');
     assert.equal(read('people/b/index.html'), '[https://github.com/o/r/tree/main/people/b]');
+
+    // a website in a folder of the repo
+    const inRepo = { ...github, GITHUB_SERVER_URL: 'https://github.com', GITHUB_WORKSPACE: path.dirname(dir) };
+    run(BIN, ['build', dir], inRepo);
+    assert.equal(read('index.html'), `[https://github.com/o/r/edit/main/${path.basename(dir)}/pages/index.md]`);
 
     run(BIN, ['build', dir], { GITHUB_REPOSITORY: '', GITHUB_REF_NAME: '' });
     assert.equal(read('index.html'), '[]');
