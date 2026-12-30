@@ -44,7 +44,7 @@ button.link { border: 0; padding: 0; color: var(--ins); text-decoration: underli
 .tool { border-color: transparent; padding: 0; min-width: 2.25rem; height: 2.25rem; display: inline-grid; place-items: center; font-weight: 500; }
 .tool[aria-pressed='true'] { background: var(--ins-ground); color: var(--ins); }
 
-input:not([type='checkbox'], [type='file']), select, textarea {
+input:not([type='checkbox'], [type='radio'], [type='file']), select, textarea {
     width: 100%; background: var(--background); border: 1px solid var(--edge); border-radius: var(--radius); padding: .55rem .7rem;
 }
 input[type='date'], input[type='datetime-local'], input[type='number'] { width: auto; min-width: 12rem; }
@@ -157,6 +157,7 @@ input.search { display: block; margin-bottom: 1rem; }
 .tooltip h1 { font-size: 1.1875rem; margin: 0 2rem .4rem 0; }
 .tooltip p { margin-bottom: .8rem; }
 .tooltip .only { margin: 0; }
+.tooltip .after { margin-top: .9rem; }
 .popup-page { width: 320px; height: auto; }
 html:has(.popup-page) { height: auto; }
 .leave { position: absolute; top: .5rem; right: .5rem; }
@@ -169,6 +170,20 @@ html:has(.popup-page) { height: auto; }
 .done { padding-top: 1px; }
 .done h1 { outline: none; scroll-margin-top: 3rem; }
 .done h1, .done { margin-bottom: 1rem; }
+
+/* a new website */
+.new { max-width: 34rem; margin: 0 auto; padding: 3rem 1.25rem 5rem; }
+.new h1 { margin-bottom: .75rem; }
+.new form { margin-top: 2rem; }
+.new fieldset { border: 0; padding: 0; margin: 0 0 1.6rem; min-width: 0; }
+.new legend { font-weight: 700; margin-bottom: .5rem; padding: 0; }
+.new .check { margin-bottom: .5rem; align-items: start; }
+.new .check input { width: 1.1rem; height: 1.1rem; margin: .2rem 0 0; flex: none; accent-color: var(--ins); }
+.new .check:has(:disabled) { color: var(--muted); cursor: default; }
+.new .check small { display: block; font-size: .875rem; color: var(--muted); }
+.new .other { margin-top: 1rem; }
+.new .other .help { margin: .5rem 0 0; }
+.new a.button { display: inline-block; margin-top: .5rem; }
 
 /* after publishing */
 .steps { list-style: none; margin: 1.25rem 0; padding: 0; display: grid; gap: .7rem; }

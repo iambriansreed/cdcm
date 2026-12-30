@@ -28,6 +28,8 @@ export class FakeGitHub {
     hasPages = true;
     /** GitHub lets the editor change settings */
     allowsPages = true;
+    allowsCopy = true;
+    organizations = ['acme'];
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
         this.user = user;
@@ -65,6 +67,12 @@ export class FakeGitHub {
         return sha;
     }
 
+    /** a new repo with the same files */
+    copy({ owner, name }) {
+        this.hasPages = false;
+        this.repos.set(`${owner}/${name}`, new Map(this.repos.get('owner/site')));
+    }
+
     /** a branch's files as text */
     files(repo = 'owner/site', branch = 'main') {
         const { tree } = this.commits.get(this.repos.get(repo).get(branch));
@@ -78,6 +86,8 @@ export class FakeGitHub {
         const fail = (status, message) => ({ status, json: { message } });
 
         if (pathname === '/user') return ok({ login: this.user, avatar_url: '' });
+        if (pathname === `/users/${this.user}/orgs`) return ok(this.organizations.map((login) => ({ login })));
+        if (pathname.endsWith('/generate')) return this.allowsCopy ? (this.copy(body), ok({}, 201)) : fail(422, 'Could not clone');
         if (pathname === '/graphql') {
             const repository = {};
             for (const [, name, sha] of body.query.matchAll(/(f\d+): object\(oid: "(\w+)"\)/g))

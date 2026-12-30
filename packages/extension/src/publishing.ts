@@ -1,5 +1,5 @@
 // What GitHub is doing with a change after it's published
-import { GitHubError, NotAllowed, type GitHub, type Repo } from './github.ts';
+import { GitHubError, NotAllowed, type GitHub, type Repo, type Workflow } from './github.ts';
 
 export type Stage =
     /** GitHub has the change, and hasn't started on it */
@@ -41,7 +41,7 @@ export async function progressOf(github: GitHub, repo: Repo, commit: string, aft
 export const isOver = ({ stage }: Progress) => !['waiting', 'building', 'uploading'].includes(stage);
 
 /** where GitHub puts a website, unless it has a domain of its own */
-export function addressOfSite({ owner, name }: Repo) {
+export function addressOfSite({ owner, name }: Pick<Repo, 'owner' | 'name'>) {
     const home = `${owner.toLowerCase()}.github.io`;
     return name.toLowerCase() === home ? home : `${home}/${name}/`;
 }
@@ -59,13 +59,18 @@ export async function turnOn(github: GitHub, repo: Repo) {
 }
 
 /** build the website as it is now. Gives what `progressOf` needs to follow it */
-export async function buildNow(github: GitHub, repo: Repo): Promise<{ commit: string; after: number }> {
-    const [{ commit }, workflows] = await Promise.all([github.snapshot(repo), github.workflows(repo)]);
-    const workflow = workflows.find(isPublisher);
+export async function buildNow(github: GitHub, repo: Repo, pause = 2000): Promise<{ commit: string; after: number }> {
+    const { commit } = await github.snapshot(repo);
+    let workflow: Workflow | undefined;
+    // GitHub needs a moment to find the workflows of a new repo
+    for (let tries = 0; !workflow && tries < 10; tries++) {
+        if (tries) await new Promise((done) => setTimeout(done, pause));
+        workflow = (await github.workflows(repo)).find(isPublisher);
+    }
     if (!workflow) throw new Error('This repo has no workflow that publishes it. The CDCM template has one to copy.');
     const before = await github.runs(repo, commit);
-    await github.start(repo, workflow.id);
-    return { commit, after: Math.max(0, ...before.map(({ id }) => id)) };
+    const run = await github.start(repo, workflow.id);
+    return { commit, after: run ? run - 1 : Math.max(0, ...before.map(({ id }) => id)) };
 }
 
 const MINUTE = 60_000;

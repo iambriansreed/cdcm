@@ -43,9 +43,11 @@ You can change several things and send them together. If something's missing, th
 
 If it isn't your website, your changes go to the owners as a suggestion. To do that, GitHub keeps a copy of the repo (a fork) in your account. If it is, you can press **Publish now** instead, and the editor shows how far it is until your change is live. Changes you haven't sent yet are kept in your browser.
 
-### Put a new website online
+### Make a new website
 
-If you own the repo and the website isn't online yet, the editor says so and shows the address it'll get. Press **Put it online** and it turns on publishing and builds the website for you.
+Press the CDCM icon and choose **Make a new website**. You fill in a name and an address, and the extension copies the template to your account and puts it online.
+
+If you made the repo yourself and it isn't online yet, the editor shows a **Put it online** button.
 
 ## What it can see
 

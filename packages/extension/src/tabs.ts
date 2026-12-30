@@ -1,7 +1,10 @@
 // Opening the editor in a tab of its own, and GitHub's page for the code
 import type { Code } from './auth.ts';
 
+/** without a repo it's the form for a new website */
 export type Target = { repo: string; path: string };
+
+export const NEW: Target = { repo: '', path: '' };
 
 export const addressOf = ({ repo, path }: Target) => `${chrome.runtime.getURL('editor.html')}?${new URLSearchParams({ repo, path })}`;
 

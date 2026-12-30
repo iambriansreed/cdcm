@@ -3,8 +3,8 @@
 import { render } from 'preact';
 import { useEffect, useState } from 'preact/hooks';
 import { isSignedIn } from './auth.ts';
-import { isWebsite, placeOf } from './place.ts';
-import { openEditor } from './tabs.ts';
+import { isTemplate, isWebsite, placeOf } from './place.ts';
+import { NEW, openEditor } from './tabs.ts';
 
 type Answer = 'looking' | 'elsewhere' | 'other repo' | 'no answer';
 
@@ -18,7 +18,7 @@ async function look(): Promise<Answer | undefined> {
     if (!found) return 'other repo';
     // connecting starts in the tooltip on the page. A page from before the extension was added has none
     const isAsked = !(await isSignedIn()) && (await chrome.tabs.sendMessage(tab!.id!, 'open').then(() => true, () => false));
-    if (!isAsked) await openEditor(place);
+    if (!isAsked) await openEditor(isTemplate(place) ? NEW : place);
     window.close();
 }
 
@@ -38,9 +38,12 @@ function Popup() {
             <h1>{title}</h1>
             <p>{text}</p>
             {answer !== 'no answer' && (
-                <p class="only">
-                    <a href="https://github.com/iambriansreed/cdcm-demo" target="_blank" rel="noopener">Try it on the demo</a>
-                </p>
+                <>
+                    <button type="button" class="primary" onClick={() => void openEditor(NEW).then(() => window.close())}>Make a new website</button>
+                    <p class="only after">
+                        <a href="https://github.com/iambriansreed/cdcm-demo" target="_blank" rel="noopener">Try the editor on the demo</a>
+                    </p>
+                </>
             )}
         </main>
     );

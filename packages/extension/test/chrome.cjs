@@ -36,7 +36,7 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
             const { status, json: body } = github.answer(request.method(), request.url(), request.postDataJSON());
             return json(body, status);
         }
-        if (request.method() === 'HEAD') return route.fulfill({ status: url.pathname === '/owner/site/blob/HEAD/_data/site.json' ? 200 : 404 });
+        if (request.method() === 'HEAD') return route.fulfill({ status: /^\/(owner\/site|iambriansreed\/cdcm-template)\/blob\/HEAD\/_data\/site.json$/.test(url.pathname) ? 200 : 404 });
         if (url.pathname === '/login/device') return route.fulfill({ contentType: 'text/html', body: CODE_PAGE });
         // GitHub's own rules about what a page may show, which the editor has to live with
         const headers = { 'content-security-policy': "default-src 'none'; frame-src viewscreen.githubusercontent.com; style-src 'unsafe-inline'" };
@@ -201,7 +201,7 @@ async function icon() {
         await page.goto(where);
         const popup = await newTab(context, press);
         await popup.getByRole('heading', { name: words }).waitFor();
-        await popup.setViewportSize({ width: 320, height: 170 });
+        await popup.setViewportSize({ width: 320, height: 230 });
         await shot(popup, name);
         assert.equal(page.url(), where, 'they stay where they are');
         await popup.close();
@@ -331,6 +331,39 @@ async function setup() {
     }
 }
 
+/** from the template's page to a website that's online, with and without GitHub's cooperation */
+async function make() {
+    for (const allowsCopy of [true, false]) {
+        const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+        github.allowsCopy = allowsCopy;
+        await page.goto('https://github.com/iambriansreed/cdcm-template');
+        await page.waitForTimeout(1000);
+        await shot(page, 'template');
+        const editor = await newTab(context, () => pressButton(page));
+        await editor.getByLabel("What's it called?").fill('Dead Good Design');
+        await editor.getByText('guest.github.io/dead-good-design/').waitFor();
+        await shot(editor, 'new-website');
+        await editor.getByLabel('Who does it belong to?').selectOption({ label: 'Another organization' });
+        await editor.getByLabel("The organization's name").fill('acme-2');
+        await shot(editor, 'new-website-org');
+        await editor.getByRole('radio', { name: 'acme-2.github.io An' }).check();
+        await editor.getByRole('button', { name: 'Make it and put it online' }).click();
+        if (!allowsCopy) {
+            await editor.getByRole('heading', { name: 'One step on GitHub' }).waitFor();
+            await shot(editor, 'new-refused');
+            github.copy({ owner: 'acme-2', name: 'acme-2.github.io' }); // in GitHub's form
+        }
+        await editor.locator('.now', { hasText: 'Building' }).waitFor();
+        await editor.locator('header', { hasText: 'Dead Good Design' }).waitFor();
+        github.builds = [{ run: { id: 2, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
+        await editor.getByRole('heading', { name: 'Your website is online' }).waitFor();
+        assert.equal(await editor.getByRole('link', { name: 'See the website' }).getAttribute('href'), 'https://acme-2.github.io');
+        assert.match(github.files('acme-2/acme-2.github.io')['pages/index.md'], /title: "Dead Good Design"/);
+        assert.deepEqual(errors.filter((text) => !/40[34]|422|frame-src|Manifest/.test(text)), []);
+        await context.close();
+    }
+}
+
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
         const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
@@ -346,7 +379,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, setup, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, make, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

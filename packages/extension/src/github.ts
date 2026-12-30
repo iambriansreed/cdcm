@@ -83,6 +83,17 @@ export class GitHub {
 
     user = () => this.#call<{ login: string; avatar_url: string }>('/user');
 
+    /** the organizations somebody shows on their profile. The others need more access than the app asks for */
+    async organizations(login: string): Promise<string[]> {
+        const answer = await this.#call<{ login: string }[]>(`/users/${login}/orgs`);
+        return answer.map(({ login }) => login);
+    }
+
+    /** a new public repo with the template's files */
+    async copy(template: { owner: string; name: string }, to: { owner: string; name: string }): Promise<void> {
+        await this.#call(`/repos/${template.owner}/${template.name}/generate`, 'POST', { ...to, private: false });
+    }
+
     async repo(owner: string, name: string): Promise<Repo> {
         type Answer = {
             name: string;
@@ -222,8 +233,10 @@ export class GitHub {
     }
 
     /** the same as Actions, Run workflow */
-    async start({ owner, name, branch }: Repo, workflow: number): Promise<void> {
-        await this.#call(`/repos/${owner}/${name}/actions/workflows/${workflow}/dispatches`, 'POST', { ref: branch });
+    async start({ owner, name, branch }: Repo, workflow: number): Promise<number | undefined> {
+        const at = `/repos/${owner}/${name}/actions/workflows/${workflow}/dispatches`;
+        const answer = await this.#call<{ workflow_run_id?: number } | undefined>(at, 'POST', { ref: branch, return_run_details: true });
+        return answer?.workflow_run_id;
     }
 
     /** how far a commit is on its way to GitHub Pages, once it's built */

@@ -2,10 +2,11 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
-import { CLIENT_ID } from './config.ts';
+import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
+import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
-import { GitHub, GitHubError, NotAllowed, type Saved, type Snapshot, type Repo } from './github.ts';
+import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
 import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
 import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
@@ -15,7 +16,7 @@ const params = new URLSearchParams(location.search);
 const [owner = '', name = ''] = (params.get('repo') ?? '').split('/');
 const startPath = params.get('path') ?? '';
 
-const repoName = `${owner}/${name}`;
+const repoName = params.get('repo') ?? '';
 
 /** the same page is the tooltip on GitHub, and the editor in a tab */
 const isTooltip = window.parent !== window;
@@ -36,7 +37,9 @@ function App() {
     useEffect(() => void isSignedIn().then(setSignedIn), []);
     if (signedIn === undefined) return null;
     if (!signedIn) return <SignInPage onDone={() => setSignedIn(true)} />;
-    return <Loader onSignOut={() => void signOut().then(() => setSignedIn(false))} />;
+    const leave = () => void signOut().then(() => setSignedIn(false));
+    if (!owner) return <NewWebsite onSignOut={leave} />;
+    return <Loader onSignOut={leave} />;
 }
 
 // ---------- the tooltip ----------
@@ -143,8 +146,12 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
                 </>
             ) : (
                 <>
-                    <h1>Edit {name}</h1>
-                    <p>Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.</p>
+                    <h1>{owner ? `Edit ${name}` : 'Make a website'}</h1>
+                    <p>
+                        {owner
+                            ? 'Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.'
+                            : 'Your website lives in your GitHub account. Connect it once, and the rest happens here.'}
+                    </p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
                     <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
@@ -245,7 +252,10 @@ const typesOf = (model: Model) =>
 const dataName = (file: DataFile) => (file.path === '_data/site.json' ? 'Site settings' : (file.field?.label ?? humanize(file.name)));
 
 function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
-    const [place, setPlace] = useState<Place>(() => findStart(model));
+    const [place, setPlace] = useState<Place>(() =>
+        // a new website goes on to its address right away. They saw it in the form
+        params.has('new') && !model.repo.isOnline ? { at: 'online' } : findStart(model)
+    );
     const [, setVersion] = useState(0);
     const refresh = () => setVersion((version) => version + 1);
     const waiting = useRef<{ timer: number; run: () => Promise<void> }>(null);
@@ -467,14 +477,6 @@ function PublishingPage({ model, now, onDone, onTurnOn }: { model: Model; now: P
         </div>
     );
 }
-
-/** what went wrong, with the way out if it's an organization's setting */
-const Mistake = ({ error }: { error: Error }) => (
-    <p class="mistake" role="alert">
-        {error.message}
-        {error instanceof NotAllowed && <> <a href={`https://github.com/settings/connections/applications/${CLIENT_ID}`} target="_blank" rel="noopener">Open the access page</a></>}
-    </p>
-);
 
 /** turning on the website the first time */
 function OnlinePage({ model, onStart }: { model: Model; onStart: (start: { commit: string; after: number }) => void }) {
