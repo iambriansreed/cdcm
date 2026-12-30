@@ -6,6 +6,12 @@ on:
     schedule:
         - cron: '23 8 * * *'
     workflow_dispatch:
+    # and when the parts that talk to GitHub change. Pull requests from forks don't get the token, so they skip it
+    pull_request:
+        paths:
+            - packages/extension/src/**
+            - packages/extension/test/real.cjs
+            - .github/workflows/nightly.yml
 
 permissions:
     contents: read
