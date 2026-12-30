@@ -18,8 +18,6 @@ const FRESH = ' new';
 type State =
     | 'form'
     | 'making'
-    /** they're letting the app see all their organizations */
-    | 'asking'
     /** they're making the organization on GitHub */
     | 'organization'
     /** the organization has to let the app in */
@@ -50,13 +48,7 @@ const pause = (ms: number, signal: AbortSignal) =>
         signal.addEventListener('abort', done);
     });
 
-type Props = {
-    onSignOut: () => void;
-    /** the page for signing in again, to see more organizations */
-    askAgain: (onDone: () => void, onBack: () => void) => ComponentChildren;
-};
-
-export function NewWebsite({ onSignOut, askAgain }: Props) {
+export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
     const [me, setMe] = useState('');
     const [organizations, setOrganizations] = useState<string[]>([]);
     const [choice, setChoice] = useState('');
@@ -213,14 +205,6 @@ export function NewWebsite({ onSignOut, askAgain }: Props) {
     };
 
     if (!me) return <main class="new">{error ? <Mistake error={error} /> : <p role="status">Getting ready</p>}</main>;
-    if (state === 'asking')
-        return askAgain(
-            () => {
-                setState('form');
-                void listOrganizations(me).then(chooseNew(organizations), fail);
-            },
-            () => setState('form')
-        );
     if (state === 'organization')
         return (
             <OnGitHub title="Make the organization on GitHub" onBack={goBack}>
@@ -278,8 +262,8 @@ export function NewWebsite({ onSignOut, askAgain }: Props) {
                                 </>
                             ) : (
                                 <>
-                                    <p>GitHub keeps some of your organizations to itself until you say CDCM may see them. You only do this once.</p>
-                                    <button type="button" onClick={() => setState('asking')}>Show all my organizations</button>
+                                    <p>You connected before CDCM could see your organizations. Connect once more, and they're all in the list.</p>
+                                    <button type="button" onClick={onSignOut}>Connect again</button>
                                 </>
                             )}
                         </div>

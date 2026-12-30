@@ -57,7 +57,7 @@ Open **Web address** at the side of the editor. The extension does GitHub's part
 
 ## What it can see
 
-The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you say so. It can't see private repos.
+The extension has no server. It talks to GitHub from your browser and to nobody else, and your sign-in stays on your computer. It can change public repos you have access to, and only does when you say so. It can't see private repos. It can see which organizations you're in, so you can pick one for a new website, and it can't change anything about them.
 
 To disconnect it, press **Sign out** in the editor. You can also remove CDCM from [your GitHub settings](https://github.com/settings/applications).
 

@@ -2,8 +2,9 @@
 // removes it again. Runs every night: see .github/workflows/nightly.yml
 //
 // TEST_ACCOUNT_TOKEN is a classic token of an account that's only for this,
-// with `public_repo`, which is what the extension asks people for, and
-// `delete_repo` to clean up. DRY_RUN=1 uses the stand-in for GitHub instead.
+// with `public_repo` and `read:org`, which is what the extension asks people
+// for, and `delete_repo` to clean up. If the account has an organization whose name
+// starts with its own, the same happens there too. DRY_RUN=1 uses the stand-in for GitHub instead.
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -11,8 +12,8 @@ const { chromium } = require('playwright');
 const DRY = Boolean(process.env.DRY_RUN);
 const TOKEN = DRY ? 't' : process.env.TEST_ACCOUNT_TOKEN;
 const extension = path.join(__dirname, '../dist');
-const title = `Nightly ${new Date().toISOString().slice(0, 16).replace(/\D/g, '')}`;
-const name = title.toLowerCase().replace(' ', '-');
+const base = `Nightly ${new Date().toISOString().slice(0, 16).replace(/\D/g, '')}`;
+const name = base.toLowerCase().replace(' ', '-');
 
 const api = (address, method = 'GET') =>
     fetch(`https://api.github.com${address}`, { method, headers: { Authorization: `Bearer ${TOKEN}`, Accept: 'application/vnd.github+json', 'User-Agent': 'cdcm-nightly' } });
@@ -40,9 +41,26 @@ async function step(words, action) {
         // with more than people give the extension, it would pass where they get stuck
         const scopes = (user.headers.get('x-oauth-scopes') ?? '').split(', ').sort();
         console.log(`The account is ${login}. Its token allows ${scopes.join(' and ') || 'nothing'}`);
-        assert.deepEqual(scopes, ['delete_repo', 'public_repo'], 'The token needs public_repo and delete_repo, and nothing else');
+const more = scopes.filter((scope) => !['delete_repo', 'public_repo', 'read:org'].includes(scope));
+        assert.deepEqual(more, [], 'The token allows more than it needs');
+        for (const scope of ['delete_repo', 'public_repo']) assert.ok(scopes.includes(scope), `The token needs ${scope}`);
+        if (!scopes.includes('read:org')) console.log('::warning::The token has no read:org, so the list of organizations is not tested the way people get it');
     }
-    const repo = `${login}/${name}`;
+    // only ones made for this. The account may be a guest somewhere else
+    const organizations = DRY ? ['brian-test'] : (await (await api(`/user/orgs`)).json());
+    const mine = (Array.isArray(organizations) ? organizations.map((one) => one.login ?? one) : []).filter((one) => one.toLowerCase().startsWith(`${login.toLowerCase()}-`));
+    if (!mine.length) console.log(`::warning::${login} has no organization called ${login}-..., so a website in an organization is not tested`);
+    await everything(login, name);
+    if (mine.length) await everything(mine[0], `${name}-org`, true);
+})().catch((error) => {
+    console.error(error);
+    process.exit(1);
+});
+
+async function everything(owner, name, isOrganization = false) {
+    console.log(`\n${owner}/${name}`);
+    const repo = `${owner}/${name}`;
+    const title = isOrganization ? `${base} org` : base;
     const context = await chromium.launchPersistentContext('', {
         channel: 'chromium',
         args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
@@ -58,6 +76,7 @@ async function step(words, action) {
         await page.goto(`${worker.url().split('/').slice(0, 3).join('/')}/editor.html?repo=&path=`);
 
         await step('The form knows who they are', () => page.getByLabel("What's it called?").fill(title));
+        if (isOrganization) await step('The organization is in the list', () => page.getByLabel('Who does it belong to?').selectOption(owner));
         await step('It copies the template', async () => {
             isMade = true;
             await page.getByRole('button', { name: 'Make it and put it online' }).click();
@@ -103,10 +122,7 @@ async function step(words, action) {
                 assert.ok(status === 204 || status === 404, `GitHub answered ${status}`);
             });
     }
-})().catch((error) => {
-    console.error(error);
-    process.exit(1);
-});
+}
 
 /** a new version takes a moment to reach every server */
 async function shows(site, text) {
@@ -121,6 +137,7 @@ async function shows(site, text) {
 async function pretend(context) {
     const { FakeGitHub, readFolder } = await import('./fake-github.js');
     const github = new FakeGitHub(readFolder(path.join(__dirname, '../../../template')));
+    github.hidden = ['brian-test'];
     github.builds = [{ run: { id: 9, status: 'completed', conclusion: 'success' }, upload: { state: 'success' } }];
     await context.route('https://api.github.com/**', (route) => {
         const request = route.request();

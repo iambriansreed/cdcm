@@ -2,7 +2,6 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
-import { ORGANIZATIONS_SCOPE } from './config.ts';
 import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
 import { AddressPage } from './address.tsx';
@@ -40,7 +39,7 @@ function App() {
     if (signedIn === undefined) return null;
     if (!signedIn) return <SignInPage onDone={() => setSignedIn(true)} />;
     const leave = () => void signOut().then(() => setSignedIn(false));
-    if (!owner) return <NewWebsite onSignOut={leave} askAgain={(onDone, onBack) => <SignInPage forOrganizations onDone={onDone} onBack={onBack} />} />;
+    if (!owner) return <NewWebsite onSignOut={leave} />;
     return <Loader onSignOut={leave} />;
 }
 
@@ -97,7 +96,7 @@ function Notice({ children }: { children: preact.ComponentChildren }) {
 }
 
 /** `onDone` gets GitHub's tab, if it's still there */
-function SignInPage({ onDone, onBack, forOrganizations = false }: { onDone: (tab?: number) => void; onBack?: () => void; forOrganizations?: boolean }) {
+function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
     const [code, setCode] = useState<Code>();
     const [error, setError] = useState('');
     const stop = useRef<AbortController>(null);
@@ -119,7 +118,7 @@ function SignInPage({ onDone, onBack, forOrganizations = false }: { onDone: (tab
         stop.current?.abort();
         const control = (stop.current = new AbortController());
         try {
-            const code = await askForCode(forOrganizations ? ORGANIZATIONS_SCOPE : undefined);
+            const code = await askForCode();
             if (control.signal.aborted) return;
             setCode(code);
             tab.current = await openGitHub(code);
@@ -143,14 +142,8 @@ function SignInPage({ onDone, onBack, forOrganizations = false }: { onDone: (tab
                     <h1>Finish on GitHub</h1>
                     <p>GitHub is open in a new tab. It asks for this code, which is there for you to copy too.</p>
                     <p class="signin-code">{code.user}</p>
-                    <p role="status">{forOrganizations ? 'GitHub then lists your organizations. Press Grant next to the one you want, then Authorize.' : 'When GitHub says yes, the editor opens by itself.'}</p>
+                    <p role="status">When GitHub says yes, the editor opens by itself.</p>
                     <button type="button" onClick={() => void openGitHub(code).then((id) => (tab.current = id))}>Open GitHub again</button>
-                </>
-            ) : forOrganizations ? (
-                <>
-                    <h1>Show all your organizations</h1>
-                    <p>You connect to GitHub once more. This time it also asks whether CDCM may see which organizations you're in. CDCM can't change anything about them.</p>
-                    <button type="button" class="primary" onClick={() => void start()}>Continue on GitHub</button>
                 </>
             ) : (
                 <>
@@ -161,11 +154,10 @@ function SignInPage({ onDone, onBack, forOrganizations = false }: { onDone: (tab
                             : 'Your website lives in your GitHub account. Connect it once, and the rest happens here.'}
                     </p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
-                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
+                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. It can see which organizations you're in, so you can pick one for a new website. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
             )}
             {error && <p class="mistake" role="alert">{error}</p>}
-            {onBack && <p class="after"><button type="button" class="link" onClick={onBack}>Go back to the form</button></p>}
         </Notice>
     );
 }

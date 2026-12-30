@@ -57,7 +57,7 @@ async function post<T>(path: string, body: Record<string, string>): Promise<T> {
     return response.json();
 }
 
-export async function askForCode(scope = SCOPE): Promise<Code> {
+export async function askForCode(): Promise<Code> {
     type Answer = {
         device_code: string;
         user_code: string;
@@ -65,7 +65,7 @@ export async function askForCode(scope = SCOPE): Promise<Code> {
         interval: number;
         error_description?: string;
     };
-    const answer = await post<Answer>('device/code', { scope });
+    const answer = await post<Answer>('device/code', { scope: SCOPE });
     if (!answer.device_code) throw new Error(answer.error_description ?? 'GitHub did not give a code.');
     return {
         user: answer.user_code,

@@ -29,7 +29,7 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
         const url = new URL(request.url());
         const json = (body, status = 200) => route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
         if (request.method() === 'OPTIONS') return json({});
-        if (url.pathname === '/login/device/code' && request.postDataJSON().scope.includes('read:org')) github.hidden = ['acme-2'];
+        if (url.pathname === '/login/device/code' && request.postDataJSON().scope === 'public_repo read:org') github.hidden = ['acme-2'];
         if (url.pathname === '/login/device/code') return json({ device_code: 'd', user_code: 'WDJB-MJHT', interval: 0.3, expires_in: 900 });
         if (url.pathname === '/login/oauth/access_token')
             return json(codeTyped ? { access_token: 't', refresh_token: 'r', expires_in: 28800 } : { error: 'authorization_pending' });
@@ -371,14 +371,14 @@ async function make() {
         assert.deepEqual(await editor.getByLabel('Who does it belong to?').getByRole('option').allInnerTexts(), ['guest (you)', 'acme', 'studio-loom', 'Another organization', 'A new organization']);
         await editor.getByLabel('Who does it belong to?').selectOption({ label: 'Another organization' });
         await shot(editor, 'new-website-org');
-        await editor.getByRole('button', { name: 'Show all my organizations' }).click();
-        const again = await newTab(context, () => editor.getByRole('button', { name: 'Continue on GitHub' }).click());
+        // a sign-in from before the app asked for this
+        await editor.getByRole('button', { name: 'Connect again' }).click();
+        const again = await newTab(context, () => editor.getByRole('button', { name: 'Connect to GitHub' }).click());
         await editor.getByText('WDJB-MJHT').waitFor();
-        await shot(editor, 'organizations-code');
         typeCode();
-        await editor.getByRole('heading', { name: 'Make a website' }).waitFor();
-        await editor.waitForFunction(() => document.querySelector('#new-owner').value === 'acme-2');
-        assert.equal(await editor.getByLabel("What's it called?").inputValue(), 'Dead Good Design');
+        await editor.getByLabel("What's it called?").fill('Dead Good Design');
+        await editor.getByLabel('Who does it belong to?').selectOption({ label: 'acme-2' });
+        await shot(editor, 'new-website-all');
         await again.close().catch(() => {});
         await editor.getByRole('radio', { name: 'acme-2.github.io An' }).check();
         await editor.getByRole('button', { name: 'Make it and put it online' }).click();
