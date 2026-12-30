@@ -9,17 +9,12 @@ You need a free GitHub account. You don't need to install anything.
 
 [Make a repo from the template](https://github.com/new?template_name=cdcm-template&template_owner=iambriansreed). Give it a name and choose **Public**, because free accounts can only publish public repos.
 
-The name you give the repo decides the address of the website:
+The name you give the repo decides the address:
 
-| Name the repo | And it's published at |
-| --- | --- |
-| Anything, such as `my-conference` | `your-name.github.io/my-conference/` |
-| `your-name.github.io`, with your own username | `your-name.github.io` |
-| `org-name.github.io`, in an organization | `org-name.github.io` |
+- With any name, such as `my-conference`, it's published at `your-name.github.io/my-conference/`.
+- With the name `your-name.github.io`, using your own username, it's published at `your-name.github.io`. Each account gets one of these.
 
-Each account gets one website at the short address, and as many as it likes at the longer ones.
-
-If the website belongs to a group, or you want its name in the address instead of yours, [create an organization](https://github.com/account/organizations/new) first. The free plan is enough. Then choose the organization as the **Owner** when you make the repo.
+If the website belongs to a group, or you want its name in the address instead of yours, [create an organization](https://github.com/account/organizations/new) first. The free plan is enough. Then choose the organization as the **Owner** when you make the repo, and name it `org-name.github.io` to publish at `org-name.github.io`.
 
 ## 2. Turn on publishing
 
