@@ -95,18 +95,16 @@ export class GitHub {
         }
     }
 
-    /**
-     * the organizations somebody shows on their profile, and the ones with public repos they work on.
-     * A private membership without either needs more access than the app asks for
-     */
-    async organizations(login: string): Promise<string[]> {
+    /** the organizations somebody is in. Without `isAll` some may be missing: GitHub keeps private memberships from apps that didn't ask */
+    async organizations(login: string): Promise<{ names: string[]; isAll: boolean }> {
         type Owned = { owner: { login: string; type: string } };
-        const [shown, repos] = await Promise.all([
+        const [all, shown, repos] = await Promise.all([
+            this.#call<{ login: string }[]>('/user/orgs?per_page=100').catch(() => undefined),
             this.#call<{ login: string }[]>(`/users/${login}/orgs?per_page=100`).catch(() => []),
             this.#call<Owned[]>('/user/repos?affiliation=organization_member&sort=pushed&per_page=100').catch(() => []),
         ]);
-        const names = [...shown.map(({ login }) => login), ...repos.filter(({ owner }) => owner.type === 'Organization').map(({ owner }) => owner.login)];
-        return [...new Set(names)].sort((a, b) => a.localeCompare(b));
+        const names = [...(all ?? []), ...shown, ...repos.filter(({ owner }) => owner.type === 'Organization').map(({ owner }) => owner)].map(({ login }) => login);
+        return { names: [...new Set(names)], isAll: Boolean(all) };
     }
 
     /** a new public repo with the template's files */

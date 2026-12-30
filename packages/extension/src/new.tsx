@@ -18,6 +18,8 @@ const FRESH = ' new';
 type State =
     | 'form'
     | 'making'
+    /** they're letting the app see all their organizations */
+    | 'asking'
     /** they're making the organization on GitHub */
     | 'organization'
     /** the organization has to let the app in */
@@ -25,10 +27,13 @@ type State =
     /** they're copying the template on GitHub */
     | 'refused';
 
-/** GitHub may not list this one, so the form does it from now on */
-async function remember(organization: string) {
+/** a later sign-in may show fewer organizations, so the form keeps the ones it saw */
+async function allOrganizations(login: string, more: string[] = []): Promise<{ names: string[]; isAll: boolean }> {
     const { organizations = [] } = (await chrome.storage.local.get('organizations')) as { organizations?: string[] };
-    await chrome.storage.local.set({ organizations: [...new Set([...organizations, organization])] });
+    const { names, isAll } = await github.organizations(login);
+    const all = [...new Set([...names, ...organizations, ...more])].sort((a, b) => a.localeCompare(b));
+    await chrome.storage.local.set({ organizations: all });
+    return { names: all, isAll };
 }
 
 /** a moment, or until they come back to this tab */
@@ -45,11 +50,17 @@ const pause = (ms: number, signal: AbortSignal) =>
         signal.addEventListener('abort', done);
     });
 
-export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
+type Props = {
+    onSignOut: () => void;
+    /** the page for signing in again, to see more organizations */
+    askAgain: (onDone: () => void, onBack: () => void) => ComponentChildren;
+};
+
+export function NewWebsite({ onSignOut, askAgain }: Props) {
     const [me, setMe] = useState('');
     const [organizations, setOrganizations] = useState<string[]>([]);
     const [choice, setChoice] = useState('');
-    const [other, setOther] = useState('');
+    const [isAll, setAll] = useState(false);
     /** undefined until they change what the title suggests */
     const [fresh, setFresh] = useState<string>();
     const [isFreshTaken, setFreshTaken] = useState(false);
@@ -68,35 +79,36 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
         if (problem instanceof SignedOut || (problem instanceof GitHubError && problem.status === 401)) return onSignOut();
         setError(problem as Error);
     };
+    async function listOrganizations(login: string) {
+        const { names, isAll } = await allOrganizations(login);
+        setOrganizations(names);
+        setAll(isAll);
+        return names;
+    }
     useEffect(() => {
         document.title = 'Make a website';
         void (async () => {
             const { login } = await github.user();
             setMe(login);
             setChoice(login);
-            const { organizations: used = [] } = (await chrome.storage.local.get('organizations')) as { organizations?: string[] };
-            const found = await github.organizations(login);
-            const names = new Set(found.map((name) => name.toLowerCase()));
-            setOrganizations([...found, ...used.filter((name) => !names.has(name.toLowerCase()) && name.toLowerCase() !== login.toLowerCase())]);
+            await listOrganizations(login);
         })().catch(fail);
         return () => stop.current.abort();
     }, []);
     useEffect(() => void (me && first.current?.focus()), [me]);
 
     const isFresh = choice === FRESH;
+    const isOther = choice === OTHER;
     const freshName = fresh ?? organizationNameOf(title);
-    const owner = isFresh ? freshName : choice === OTHER ? other.trim() : choice;
+    const owner = isFresh ? freshName : isOther ? '' : choice;
     const name = isShort ? homeOf(owner) : repoNameOf(title);
     const isTaken = !isFresh && Boolean(taken[owner]);
     useEffect(() => {
         if (!owner || isFresh || owner in taken) return;
-        const timer = setTimeout(() => {
-            void exists(github, { owner, name: homeOf(owner) }).then((found) => {
-                setTaken((taken) => ({ ...taken, [owner]: found }));
-                if (found) setShort(false);
-            }, () => {});
-        }, choice === OTHER ? 500 : 0);
-        return () => clearTimeout(timer);
+        void exists(github, { owner, name: homeOf(owner) }).then((found) => {
+            setTaken((taken) => ({ ...taken, [owner]: found }));
+            if (found) setShort(false);
+        }, () => {});
     }, [owner, isFresh]);
     useEffect(() => {
         setFreshTaken(false);
@@ -108,6 +120,20 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
             clearTimeout(timer);
         };
     }, [owner, isFresh]);
+
+    // they may have let the app into one on GitHub
+    useEffect(() => {
+        if (!isOther) return;
+        const look = () => void listOrganizations(me).then(chooseNew(organizations), () => {});
+        window.addEventListener('focus', look);
+        return () => window.removeEventListener('focus', look);
+    }, [isOther, organizations]);
+    const chooseNew = (before: string[]) => (now: string[]) => {
+        const added = now.filter((name) => !before.includes(name));
+        if (added.length) setChoice(added[0]!);
+        // with more than one, they choose
+        if (added.length > 1) setTimeout(() => document.getElementById('new-owner')?.focus());
+    };
 
     /** wait for the organization's yes as often as it takes */
     async function withAccess<T>(signal: AbortSignal, action: () => Promise<T>): Promise<T> {
@@ -172,7 +198,7 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
             carryOn();
             if (!made) throw new Error(`GitHub is still copying the files. Open ${owner}/${name} on GitHub in a minute, and press the button there.`);
             await withAccess(signal, () => giveName(github, made.repo, made.snapshot, title.trim()));
-            if (choice === FRESH || choice === OTHER) await remember(owner);
+            if (isFresh) await allOrganizations(me, [owner]);
             if (!signal.aborted) location.replace(`${addressOf({ repo: `${owner}/${name}`, path: '' })}&new=1`);
         } catch (problem) {
             if (signal.aborted) return;
@@ -187,6 +213,14 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
     };
 
     if (!me) return <main class="new">{error ? <Mistake error={error} /> : <p role="status">Getting ready</p>}</main>;
+    if (state === 'asking')
+        return askAgain(
+            () => {
+                setState('form');
+                void listOrganizations(me).then(chooseNew(organizations), fail);
+            },
+            () => setState('form')
+        );
     if (state === 'organization')
         return (
             <OnGitHub title="Make the organization on GitHub" onBack={goBack}>
@@ -232,14 +266,22 @@ export function NewWebsite({ onSignOut }: { onSignOut: () => void }) {
                     }}>
                         <option value={me}>{me} (you)</option>
                         {organizations.map((login) => <option key={login} value={login}>{login}</option>)}
-                        <option value={OTHER}>An organization that isn't listed</option>
+                        <option value={OTHER}>Another organization</option>
                         <option value={FRESH}>A new organization</option>
                     </select>
-                    {choice === OTHER && (
+                    {isOther && (
                         <div class="other">
-                            <label class="label" for="new-other">The organization's name on GitHub</label>
-                            <input id="new-other" type="text" value={other} disabled={busy} required pattern="[A-Za-z0-9\-]+" onInput={(event) => setOther(event.currentTarget.value)} />
-                            <p class="help">GitHub hides an organization from this list when your membership is private and it has no public repos yet.</p>
+                            {isAll ? (
+                                <>
+                                    <p>Your organization isn't in the list? Then it keeps apps out. On the access page, press <strong>Grant</strong> next to it and come back here.</p>
+                                    <a href={`https://github.com/settings/connections/applications/${CLIENT_ID}`} target="_blank" rel="noopener">Open the access page</a>
+                                </>
+                            ) : (
+                                <>
+                                    <p>GitHub keeps some of your organizations to itself until you say CDCM may see them. You only do this once.</p>
+                                    <button type="button" onClick={() => setState('asking')}>Show all my organizations</button>
+                                </>
+                            )}
                         </div>
                     )}
                     {isFresh && (

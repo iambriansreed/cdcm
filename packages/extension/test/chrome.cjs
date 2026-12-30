@@ -29,6 +29,7 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
         const url = new URL(request.url());
         const json = (body, status = 200) => route.fulfill({ status, json: body, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } });
         if (request.method() === 'OPTIONS') return json({});
+        if (url.pathname === '/login/device/code' && request.postDataJSON().scope.includes('read:org')) github.hidden = ['acme-2'];
         if (url.pathname === '/login/device/code') return json({ device_code: 'd', user_code: 'WDJB-MJHT', interval: 0.3, expires_in: 900 });
         if (url.pathname === '/login/oauth/access_token')
             return json(codeTyped ? { access_token: 't', refresh_token: 'r', expires_in: 28800 } : { error: 'authorization_pending' });
@@ -358,7 +359,7 @@ async function setup() {
 /** from the template's page to a website that's online, with and without GitHub's cooperation */
 async function make() {
     for (const allowsCopy of [true, false]) {
-        const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+        const { context, page, github, errors, typeCode } = await start({ canPublish: true, signedIn: true });
         github.allowsCopy = allowsCopy;
         await page.goto('https://github.com/iambriansreed/cdcm-template');
         await page.waitForTimeout(1000);
@@ -367,10 +368,18 @@ async function make() {
         await editor.getByLabel("What's it called?").fill('Dead Good Design');
         await editor.getByText('guest.github.io/dead-good-design/').waitFor();
         await shot(editor, 'new-website');
-        assert.deepEqual(await editor.getByLabel('Who does it belong to?').getByRole('option').allInnerTexts(), ['guest (you)', 'acme', 'studio-loom', "An organization that isn't listed", 'A new organization']);
-        await editor.getByLabel('Who does it belong to?').selectOption({ label: "An organization that isn't listed" });
-        await editor.getByLabel("The organization's name").fill('acme-2');
+        assert.deepEqual(await editor.getByLabel('Who does it belong to?').getByRole('option').allInnerTexts(), ['guest (you)', 'acme', 'studio-loom', 'Another organization', 'A new organization']);
+        await editor.getByLabel('Who does it belong to?').selectOption({ label: 'Another organization' });
         await shot(editor, 'new-website-org');
+        await editor.getByRole('button', { name: 'Show all my organizations' }).click();
+        const again = await newTab(context, () => editor.getByRole('button', { name: 'Continue on GitHub' }).click());
+        await editor.getByText('WDJB-MJHT').waitFor();
+        await shot(editor, 'organizations-code');
+        typeCode();
+        await editor.getByRole('heading', { name: 'Make a website' }).waitFor();
+        await editor.waitForFunction(() => document.querySelector('#new-owner').value === 'acme-2');
+        assert.equal(await editor.getByLabel("What's it called?").inputValue(), 'Dead Good Design');
+        await again.close().catch(() => {});
         await editor.getByRole('radio', { name: 'acme-2.github.io An' }).check();
         await editor.getByRole('button', { name: 'Make it and put it online' }).click();
         if (!allowsCopy) {

@@ -150,6 +150,7 @@ input.search { display: block; margin-bottom: 1rem; }
 /* before the editor opens */
 .notice { min-height: 100%; display: grid; place-items: center; padding: 2rem; }
 .notice > div { max-width: 27rem; }
+.notice .after { margin-top: 1.5rem; }
 .notice h1 { margin-bottom: .75rem; }
 .repo { flex: none; font-weight: 600; }
 /* the same, as a tooltip on GitHub's page */

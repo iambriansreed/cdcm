@@ -37,6 +37,8 @@ export class FakeGitHub {
     /** organizations that keep the app out */
     closed = new Set();
     organizations = ['acme'];
+    /** the ones only a token that may read them gets to see. undefined: it may not */
+    hidden = undefined;
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
         this.user = user;
@@ -94,6 +96,7 @@ export class FakeGitHub {
 
         if (pathname === '/user') return ok({ login: this.user, avatar_url: '' });
         if (pathname === `/users/${this.user}/orgs`) return ok(this.organizations.map((login) => ({ login })));
+        if (pathname === '/user/orgs') return this.hidden ? ok([...this.organizations, ...this.hidden].map((login) => ({ login }))) : fail(403, 'You need at least read:org scope');
         if (pathname === '/user/repos') return ok([{ owner: { login: this.user, type: 'User' } }, ...['acme', 'studio-loom'].map((login) => ({ owner: { login, type: 'Organization' } }))]);
         if (/^\/users\/[^/]+$/.test(pathname)) return this.organizations.includes(pathname.slice(7)) ? ok({ type: 'Organization' }) : fail(404, 'Not Found');
         if (pathname.endsWith('/generate') && this.closed.has(body.owner))
