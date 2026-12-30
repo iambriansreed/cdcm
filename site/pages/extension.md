@@ -17,9 +17,11 @@ It isn't in the Chrome Web Store yet, so for now you add it by hand. This takes 
 
 ## Use it
 
-Go to the repo of any CDCM website, such as [the demo](https://github.com/iambriansreed/cdcm-demo), and press **Edit this website** at the bottom right. The first time, it asks you to connect your GitHub account with a short code.
+Go to the repo of any CDCM website, such as [the demo](https://github.com/iambriansreed/cdcm-demo), and press **Edit this website** at the bottom right. The editor opens in its own tab, so the repo stays where it was.
 
-If you follow a **Suggest a change to this page** link on a website, the editor opens on that page by itself.
+The first time, it asks you to connect your GitHub account. GitHub wants a short code for that, and the extension shows it right next to the boxes, with a button to copy it.
+
+If you follow a **Suggest a change to this page** link on a website, the extension offers to open that page in the editor.
 
 ### Find what you want to change
 

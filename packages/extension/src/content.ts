@@ -1,8 +1,7 @@
 // Runs on github.com. Puts an "Edit this website" button on repos that hold a
-// CDCM website, and opens the editor over the page.
-
-const EDITOR = chrome.runtime.getURL('editor.html');
-const ORIGIN = new URL(EDITOR).origin;
+// CDCM website. The editor opens in its own tab.
+import { showCode } from './code.ts';
+import { closeTooltip, openTooltip } from './tooltip.ts';
 
 /** the first part of addresses that are GitHub's own pages, not people */
 const NOT_OWNERS = /^(settings|orgs|marketplace|topics|collections|sponsors|login|notifications|search|features|apps|new|explore|about|codespaces|pulls|issues|enterprise|users|organizations|trending|stars|dashboard)$/;
@@ -44,13 +43,17 @@ async function isWebsite({ repo, path }: Place) {
     return (await Promise.all(folders.map((folder) => hasWebsite(repo, folder)))).includes(true);
 }
 
-// ---------- the button and the editor ----------
+// ---------- the button ----------
 
 let button: HTMLElement | undefined;
-let editor: HTMLIFrameElement | undefined;
+/** the website on this page */
+let website: Place | undefined;
 
-function showButton(place: Place) {
-    hideButton();
+function drawButton() {
+    button?.remove();
+    button = undefined;
+    if (!website) return;
+    const place = website;
     button = document.createElement('div');
     // GitHub's styles stay out, and these stay in
     const root = button.attachShadow({ mode: 'closed' });
@@ -61,41 +64,14 @@ function showButton(place: Place) {
         button:hover { background: #095724; }
         button:focus-visible { outline: 3px solid #0b6b2d; outline-offset: 3px; }
     </style><button type="button">Edit this website</button>`;
-    root.querySelector('button')!.addEventListener('click', () => openEditor(place));
-    document.body.append(button);
+    root.querySelector('button')!.addEventListener('click', () => openTooltip({ ...place, edit: true }));
+    document.documentElement.append(button);
 }
-
-function hideButton() {
-    button?.remove();
-    button = undefined;
-}
-
-function openEditor({ repo, path }: Pick<Place, 'repo' | 'path'>) {
-    if (editor) return;
-    editor = document.createElement('iframe');
-    editor.src = `${EDITOR}?${new URLSearchParams({ repo, path })}`;
-    editor.title = 'CDCM editor';
-    editor.allow = 'clipboard-write';
-    editor.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;border:0;z-index:2147483647;background:Canvas;color-scheme:normal';
-    document.body.append(editor);
-    document.documentElement.style.overflow = 'hidden';
-    editor.focus();
-}
-
-function closeEditor() {
-    editor?.remove();
-    editor = undefined;
-    document.documentElement.style.overflow = '';
-}
-
-window.addEventListener('message', ({ origin, source, data }) => {
-    if (origin === ORIGIN && source === editor?.contentWindow && data?.cdcm === 'close') closeEditor();
-});
 
 chrome.runtime.onMessage.addListener((message) => {
     if (message !== 'open') return;
     const place = placeOf(new URL(location.href));
-    if (place) openEditor(place);
+    if (place) openTooltip({ ...place, edit: true });
 });
 
 // ---------- GitHub changes pages without loading them ----------
@@ -106,15 +82,21 @@ async function look() {
     if (url.pathname === last) return;
     const isFirst = last === '';
     last = url.pathname;
-    hideButton();
+    website = undefined;
+    drawButton();
+    closeTooltip();
 
+    if (url.pathname.startsWith('/login/device')) return showCode();
     const place = placeOf(url);
-    if (!place || !(await isWebsite(place)) || url.pathname !== location.pathname) return;
-    showButton(place);
-
-    // "Suggest a change" on the website leads here: go straight to the friendly editor
+    if (!place) return;
+    // "Suggest a change" on the website leads here: offer the friendly editor
     const from = document.referrer && new URL(document.referrer).hostname;
-    if (isFirst && from && from !== 'github.com') if (place.editing || place.path) openEditor(place);
+    const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+    const isSent = isFirst && from && from !== 'github.com' && visit?.type === 'navigate' && (place.editing || place.path);
+    if (!(await isWebsite(place)) || url.pathname !== location.pathname) return;
+    website = place;
+    drawButton();
+    if (isSent) openTooltip({ ...place, edit: false });
 }
 
 void look();

@@ -37,19 +37,39 @@ async function start({ canPublish, signedIn, scheme = 'light', width = 1280, hei
             return json(body, status);
         }
         if (request.method() === 'HEAD') return route.fulfill({ status: url.pathname === '/owner/site/blob/HEAD/_data/site.json' ? 200 : 404 });
+        if (url.pathname === '/login/device') return route.fulfill({ contentType: 'text/html', body: CODE_PAGE });
         // GitHub's own rules about what a page may show, which the editor has to live with
         const headers = { 'content-security-policy': "default-src 'none'; frame-src viewscreen.githubusercontent.com; style-src 'unsafe-inline'" };
-        return route.fulfill({ contentType: 'text/html', headers, body: `<!doctype html><title>GitHub</title><body style="font-family:sans-serif;padding:40px"><h1>${url.pathname}</h1>` });
+        return route.fulfill({ contentType: 'text/html', headers, body: `<!doctype html><title>GitHub</title><body style="font-family:sans-serif;padding:40px"><h1>${url.pathname}</h1><a href="/owner/site/tree/main/people">people</a>` });
     });
     const worker = context.serviceWorkers()[0] ?? (await context.waitForEvent('serviceworker'));
     if (signedIn) await worker.evaluate(() => chrome.storage.local.set({ signIn: { token: 't' } }));
 
+    context.setDefaultTimeout(8000);
     const page = context.pages()[0];
     const errors = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    page.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
-    return { context, page, github, errors, typeCode: () => (codeTyped = true), editor: page.frameLocator('iframe[title="CDCM editor"]') };
+    context.on('weberror', (event) => errors.push(event.error().message));
+    if (process.env.LOG) context.on('console', (message) => console.log(message.text()));
+    context.on('console', (message) => message.type() === 'error' && errors.push(message.text()));
+    return { context, page, github, errors, typeCode: () => (codeTyped = true), tooltip: page.frameLocator('iframe[title="CDCM"]') };
 }
+
+// like GitHub's page: eight boxes, and a paste in the first one fills them all
+const CODE_PAGE = `<!doctype html><title>Device Activation</title><body style="font-family:sans-serif;margin:0">
+    <form style="width:420px;margin:200px auto;border:1px solid #999;padding:24px;text-align:center"><h1>Authorize your device</h1><p>Never use a code sent by someone else.</p>
+    ${'<input class="js-user-code-field" maxlength="1" style="width:34px;height:50px">'.repeat(8)}<p><button>Continue</button></p></form>
+    <script>document.querySelector('input').addEventListener('paste', (event) => {
+        event.preventDefault();
+        const letters = event.clipboardData.getData('text').replace('-', '');
+        document.querySelectorAll('input').forEach((input, i) => (input.value = letters[i]));
+    })</script>`;
+
+const newTab = async (context, action) => (await Promise.all([context.waitForEvent('page'), action()]))[0];
+/** the button is in a closed box, so it's pressed by its place */
+const pressButton = async (page) => {
+    const size = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
+    await page.mouse.click(size.width - 90, size.height - 45);
+};
 
 const shot = async (page, name) => {
     await page.waitForTimeout(300);
@@ -57,38 +77,56 @@ const shot = async (page, name) => {
 };
 
 async function guest() {
-    const { context, page, github, errors, typeCode, editor } = await start({ canPublish: false });
+    const { context, page, github, errors, typeCode, tooltip } = await start({ canPublish: false });
     await page.goto('https://github.com/owner/other');
     await page.waitForTimeout(1000);
-    assert.equal(await page.locator('body > div').count(), 0, 'no button on other repos');
+    assert.equal(await page.locator('html > div').count(), 0, 'no button on other repos');
 
     // the link on a website leads to GitHub's own editor
     await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
-    await editor.getByRole('button', { name: 'Connect to GitHub' }).click();
-    await editor.getByText('WDJB-MJHT').waitFor();
+    const connect = tooltip.getByRole('button', { name: 'Connect to GitHub' });
+    await connect.waitFor();
+    await shot(page, 'connect');
+
+    // the code waits on GitHub's page. Copy it there, paste it there, and that tab becomes the editor
+    const tab = await newTab(context, () => connect.click());
+    // the stand-in for GitHub misses the first page of a tab that an extension opens
+    await tab.waitForLoadState();
+    await tab.goto('https://github.com/login/device');
+    await tab.waitForTimeout(600);
+    await shot(tab, 'code');
+    const last = await tab.locator('input').last().boundingBox();
+    const form = await tab.locator('form').boundingBox();
+    await tab.mouse.click(form.x + form.width + 16 + 118, last.y + last.height / 2 + 28);
+    await tab.waitForTimeout(200);
+    await shot(tab, 'code-copied');
+    await tab.keyboard.press('Control+V');
+    assert.equal(await tab.locator('input').evaluateAll((inputs) => inputs.map(({ value }) => value).join('')), 'WDJBMJHT');
+    await tooltip.getByText('WDJB-MJHT').waitFor();
     await shot(page, 'sign-in');
     typeCode();
+    const editor = tab;
     await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
-    await shot(page, 'talk');
+    await shot(editor, 'talk');
 
     // rich text
     const body = editor.getByRole('textbox', { name: 'Body' });
     await body.getByText('Nothing. Looms and yarn are provided.').click();
-    await page.keyboard.press('End');
-    await page.keyboard.type(' Bring a friend.');
-    await page.keyboard.press('Shift+Home');
+    await editor.keyboard.press('Control+End');
+    await editor.keyboard.type(' Bring a friend.');
+    await editor.keyboard.press('Shift+Home');
     await editor.getByRole('button', { name: 'Bold' }).click();
-    await shot(page, 'text');
+    await shot(editor, 'text');
 
     await editor.getByLabel('Kind').first().selectOption('Talk');
     await editor.locator('#field-speakers').selectOption({ label: 'Paul Rand' });
 
     // a picture for somebody
     await editor.getByRole('navigation').getByRole('button', { name: 'People' }).click();
-    await shot(page, 'people');
+    await shot(editor, 'people');
     await editor.getByRole('button', { name: 'Paul Rand' }).click();
     const picture = path.join(os.tmpdir(), 'big.png');
-    fs.writeFileSync(picture, await page.evaluate(async () => {
+    fs.writeFileSync(picture, await editor.evaluate(async () => {
         const canvas = new OffscreenCanvas(3000, 1500);
         const c = canvas.getContext('2d');
         c.fillStyle = 'tomato';
@@ -98,16 +136,16 @@ async function guest() {
     }).then((bytes) => Buffer.from(bytes)));
     await editor.locator('.field.image input[type=file]').setInputFiles(picture);
     await editor.locator('.picture img').waitFor();
-    await page.waitForTimeout(400);
-    await shot(page, 'person');
+    await editor.waitForTimeout(400);
+    await shot(editor, 'person');
 
     // one suggestion with all of it
     await editor.getByRole('button', { name: 'Save 2 changes' }).click();
-    await shot(page, 'save');
+    await shot(editor, 'save');
     assert.equal(await editor.getByRole('button', { name: 'Publish now' }).count(), 0);
     await editor.getByRole('button', { name: 'Send suggestion' }).click();
     await editor.getByRole('heading', { name: 'Sent' }).waitFor();
-    await shot(page, 'sent');
+    await shot(editor, 'sent');
 
     const files = github.files('guest/site', github.pulls[0].head.slice(6));
     const talk = files['talks/start-with-the-thread.md'];
@@ -116,35 +154,64 @@ async function guest() {
     assert.match(talk, /\*\*Nothing.*Bring a friend\.\*\*/);
     assert.ok(files['people/paul-rand/photo.png'] && !files['people/paul-rand/photo.svg']);
 
-    await editor.getByRole('button', { name: 'Close the editor' }).click();
+    assert.equal(await page.locator('iframe').count(), 0, 'the tooltip is gone');
+    assert.deepEqual(errors.filter((text) => !/404|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
+/** somebody who's connected and comes from the website, with one tab for the editor */
+async function visits() {
+    const { context, page, errors, tooltip } = await start({ canPublish: true, signedIn: true });
+    const talk = 'https://github.com/owner/site/blob/main/talks/start-with-the-thread.md';
+    await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
+    const yes = tooltip.getByRole('button', { name: 'Edit this page' });
+    await yes.waitFor();
+    await shot(page, 'ask');
+    await tooltip.getByRole('button', { name: 'Close' }).click();
     assert.equal(await page.locator('iframe').count(), 0);
-    assert.deepEqual(errors.filter((text) => !/404|frame-src/.test(text)), []);
+    await page.goto(talk, { referer: 'https://demo.cdcm.iambrian.com/' });
+    const editor = await newTab(context, () => yes.click());
+    await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    await editor.locator('#field-summary').fill('Half a thought');
+    await editor.reload();
+    await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
+    assert.equal(await editor.locator('#field-summary').inputValue(), 'Half a thought');
+
+    // another page of the same website: no second editor
+    await page.goto('https://github.com/owner/site/tree/main/people/paul-rand');
+    await page.waitForTimeout(1000);
+    await pressButton(page);
+    await editor.getByRole('heading', { name: 'Paul Rand' }).waitFor();
+    assert.equal(context.pages().length, 2);
+    assert.equal(await page.locator('iframe').count(), 0);
+    assert.equal(await editor.evaluate(() => document.visibilityState), 'visible');
+    await shot(editor, 'own-tab');
+    assert.deepEqual(errors.filter((text) => !/404|frame-src|Manifest/.test(text)), []);
     await context.close();
 }
 
 async function owner() {
-    const { context, page, github, errors, editor } = await start({ canPublish: true, signedIn: true });
+    const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
     await page.goto('https://github.com/owner/site');
     await page.waitForTimeout(1200);
     await shot(page, 'button');
-    const { width, height } = await page.evaluate(() => ({ width: innerWidth, height: innerHeight }));
-    await page.mouse.click(width - 90, height - 45);
+    const editor = await newTab(context, () => pressButton(page));
     await editor.getByRole('heading', { name: 'Pages' }).waitFor();
 
     await editor.getByRole('button', { name: 'Schedule' }).first().click();
     await editor.getByRole('button', { name: /Lunch/ }).first().click();
     await editor.locator('[id="field-schedule[4].room"]').fill('Courtyard');
-    await shot(page, 'schedule');
+    await shot(editor, 'schedule');
 
     await editor.getByRole('navigation').getByRole('button', { name: 'Talks' }).click();
     await editor.getByRole('button', { name: 'Add new' }).click();
     await editor.getByLabel('Title').fill('A new talk');
     await editor.getByRole('button', { name: 'Add', exact: true }).click();
     await editor.getByRole('heading', { name: 'A new talk' }).waitFor();
-    await shot(page, 'new');
+    await shot(editor, 'new');
     await editor.getByRole('button', { name: 'Save 2 changes' }).click();
     await editor.getByText('Fix these first').waitFor();
-    await shot(page, 'mistakes');
+    await shot(editor, 'mistakes');
     await editor.getByRole('button', { name: 'A new talk' }).first().click();
     await editor.locator('#field-speakers').selectOption({ label: 'Brian Reed' });
     await editor.locator('#field-kind').selectOption('Talk');
@@ -153,9 +220,9 @@ async function owner() {
     // a link to another page, and a list
     const body = editor.getByRole('textbox', { name: 'Body' });
     await body.click();
-    await page.keyboard.type('- one');
-    await page.keyboard.press('Enter');
-    await page.keyboard.type('two ');
+    await editor.keyboard.type('- one');
+    await editor.keyboard.press('Enter');
+    await editor.keyboard.type('two ');
     await editor.getByRole('button', { name: 'Link', exact: true }).click();
     await editor.getByLabel('or a page here').selectOption({ label: 'Paul Rand (People)' });
     await editor.getByRole('button', { name: 'Save link' }).click();
@@ -170,23 +237,26 @@ async function owner() {
     assert.match(files['talks/a-new-talk.md'], /- one\n- two \[Paul Rand\]\(\.\.\/people\/paul-rand\)/);
     assert.match(files['talks/a-new-talk.md'], /!\[\]\(\.\.\/assets\/uploads\/dot\.png\)/);
     assert.ok(files['assets/uploads/dot.png']);
-    assert.deepEqual(errors.filter((text) => !/404|frame-src/.test(text)), []);
+    assert.deepEqual(errors.filter((text) => !/404|frame-src|Manifest/.test(text)), []);
     await context.close();
 }
 
 async function looks() {
     for (const [name, options] of [['dark', { scheme: 'dark' }], ['narrow', { width: 420, height: 800 }]]) {
-        const { context, page, editor } = await start({ canPublish: false, signedIn: true, ...options });
+        const { context, page, tooltip } = await start({ canPublish: false, signedIn: true, ...options });
         await page.goto('https://github.com/owner/site/edit/main/talks/start-with-the-thread.md', { referer: 'https://demo.cdcm.iambrian.com/' });
+        await tooltip.getByRole('button', { name: 'Edit this page' }).waitFor();
+        await shot(page, `${name}-ask`);
+        const editor = await newTab(context, () => tooltip.getByRole('button', { name: 'Edit this page' }).click());
         await editor.getByRole('heading', { name: 'Start with the thread' }).waitFor();
-        await shot(page, name);
+        await shot(editor, name);
         await context.close();
     }
 }
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, owner, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, owner, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

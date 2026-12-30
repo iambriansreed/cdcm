@@ -147,7 +147,14 @@ input.search { display: block; margin-bottom: 1rem; }
 .notice { min-height: 100%; display: grid; place-items: center; padding: 2rem; }
 .notice > div { max-width: 27rem; }
 .notice h1 { margin-bottom: .75rem; }
-.leave { position: absolute; top: .6rem; right: 1rem; }
+.repo { flex: none; font-weight: 600; }
+/* the same, as a tooltip on GitHub's page */
+.tooltip { position: relative; padding: 1.1rem 1.25rem 1.25rem; font-size: .9375rem; }
+.tooltip h1 { font-size: 1.1875rem; margin: 0 2rem .4rem 0; }
+.tooltip p { margin-bottom: .8rem; }
+.leave { position: absolute; top: .5rem; right: .5rem; }
+.tooltip .fine { font-size: .8125rem; margin: .8rem 0 0; }
+.tooltip .signin-code { font-size: 1.6rem; margin: .2rem 0 .8rem; }
 .fine { color: var(--muted); font-size: .9375rem; margin-top: 1.25rem; }
 .signin-code { font: 700 2.25rem/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .08em; margin: 1.25rem 0 1.5rem; user-select: all; }
 .notice .primary + p { margin-top: 1rem; }

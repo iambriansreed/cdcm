@@ -1,4 +1,4 @@
-// The editor's window: signing in, the list of content, the forms, and saving.
+// The tooltip on GitHub's page, and the editor in its own tab: signing in, the list of content, the forms, and saving.
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
@@ -6,16 +6,19 @@ import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
+import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
 import type { Values } from './write.ts';
 
 const params = new URLSearchParams(location.search);
 const [owner = '', name = ''] = (params.get('repo') ?? '').split('/');
 const startPath = params.get('path') ?? '';
 
-const close = () => {
-    if (window.parent !== window) window.parent.postMessage({ cdcm: 'close' }, 'https://github.com');
-    else window.close();
-};
+const repoName = `${owner}/${name}`;
+
+/** the same page is the tooltip on GitHub, and the editor in a tab */
+const isTooltip = window.parent !== window;
+const tell = (message: { cdcm: 'close' } | { cdcm: 'show'; height: number }) => window.parent.postMessage(message, 'https://github.com');
+const close = () => tell({ cdcm: 'close' });
 
 const storage = {
     load: async (key: string) => (await chrome.storage.local.get(key))[key] as Draft | undefined,
@@ -34,53 +37,107 @@ function App() {
     return <Loader onSignOut={() => void signOut().then(() => setSignedIn(false))} />;
 }
 
+// ---------- the tooltip ----------
+
+function Tooltip() {
+    const [signedIn, setSignedIn] = useState<boolean>();
+    const edit = async (tab?: number) => {
+        await openEditor({ repo: repoName, path: startPath }, tab);
+        close();
+    };
+    useEffect(() => {
+        void isSignedIn().then((signedIn) => {
+            // they pressed the button, so there's nothing left to ask
+            if (signedIn && params.has('edit')) void edit();
+            else setSignedIn(signedIn);
+        });
+    }, []);
+    if (signedIn === undefined) return null;
+    // GitHub's tab has done its work, so the editor opens there
+    if (!signedIn) return <SignInPage onDone={(tab) => void edit(tab)} />;
+    return (
+        <Notice>
+            <h1>Skip the code</h1>
+            <p>You can change this page by filling in a form.</p>
+            <button type="button" class="primary" onClick={() => void edit()}>Edit this page</button>
+        </Notice>
+    );
+}
+
 // ---------- signing in ----------
 
-const Notice = ({ children }: { children: preact.ComponentChildren }) => (
-    <main class="notice">
-        <button type="button" class="tool leave" aria-label="Close the editor" title="Close" onClick={close}>×</button>
-        <div>{children}</div>
-    </main>
-);
+/** a few words and a button, in the tooltip or in the middle of the tab */
+function Notice({ children }: { children: preact.ComponentChildren }) {
+    const box = useRef<HTMLElement>(null);
+    useEffect(() => {
+        if (!isTooltip) return;
+        const main = box.current!;
+        // two more for the line around it
+        const watch = new ResizeObserver(() => tell({ cdcm: 'show', height: main.offsetHeight + 2 }));
+        watch.observe(main);
+        return () => watch.disconnect();
+    }, []);
+    return (
+        <main class={isTooltip ? 'tooltip' : 'notice'} ref={box}>
+            {isTooltip && (
+                <button type="button" class="tool leave" aria-label="Close" title="Close" onClick={close}>
+                    <svg width="16" height="16" viewBox="0 0 16 16" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3.5 3.5l9 9M12.5 3.5l-9 9" /></svg>
+                </button>
+            )}
+            <div>{children}</div>
+        </main>
+    );
+}
 
-function SignInPage({ onDone }: { onDone: () => void }) {
+/** `onDone` gets GitHub's tab, if it's still there */
+function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
     const [code, setCode] = useState<Code>();
     const [error, setError] = useState('');
-    const [copied, setCopied] = useState(false);
     const stop = useRef<AbortController>(null);
-    useEffect(() => () => stop.current?.abort(), []);
+    const tab = useRef<number | undefined>(undefined);
+    useEffect(() => {
+        const leave = () => {
+            stop.current?.abort();
+            void forgetCode();
+        };
+        window.addEventListener('pagehide', leave);
+        return () => {
+            window.removeEventListener('pagehide', leave);
+            leave();
+        };
+    }, []);
 
     async function start() {
         setError('');
-        setCopied(false);
         stop.current?.abort();
         const control = (stop.current = new AbortController());
         try {
             const code = await askForCode();
+            if (control.signal.aborted) return;
             setCode(code);
+            tab.current = await openGitHub(code);
             await waitForSignIn(code, control.signal);
-            onDone();
+            const done = await gitHubTab(tab.current);
+            // from the editor's own tab, closing GitHub's leads back here
+            if (!isTooltip && done !== undefined) await chrome.tabs.remove(done);
+            onDone(done);
         } catch (problem) {
             if (control.signal.aborted) return;
+            void forgetCode();
             setCode(undefined);
             setError((problem as Error).message);
         }
-    }
-
-    async function openGitHub() {
-        // copying can be refused inside another page. The code is on the screen either way
-        await navigator.clipboard.writeText(code!.user).then(() => setCopied(true), () => {});
-        window.open(code!.url, '_blank', 'noopener');
     }
 
     return (
         <Notice>
             {code ? (
                 <>
-                    <h1>Type this code on GitHub</h1>
+                    <h1>Finish on GitHub</h1>
+                    <p>GitHub is open in a new tab. It asks for this code, which is there for you to copy too.</p>
                     <p class="signin-code">{code.user}</p>
-                    <button type="button" class="primary" onClick={() => void openGitHub()}>Open GitHub</button>
-                    <p>{copied ? 'The code is copied. Paste it on GitHub.' : 'Come back here when you have done it.'} This page carries on by itself.</p>
+                    <p role="status">When GitHub says yes, the editor opens by itself.</p>
+                    <button type="button" onClick={() => void openGitHub(code).then((id) => (tab.current = id))}>Open GitHub again</button>
                 </>
             ) : (
                 <>
@@ -168,8 +225,8 @@ type Place =
     | { at: 'data'; path: string }
     | { at: 'save' };
 
-function findStart(model: Model): Place {
-    const path = model.folder ? startPath.slice(model.folder.length + 1) : startPath;
+function findStart(model: Model, from = startPath): Place {
+    const path = model.folder ? from.slice(model.folder.length + 1) : from;
     const item = model.site.items.find((item) => item.path === path || path.startsWith(`${item.path}/`));
     if (item) return { at: 'item', path: item.path };
     if (model.site.data.some((file) => file.path === path && file.field)) return { at: 'data', path };
@@ -211,11 +268,32 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     useEffect(() => {
         const leave = () => void flush();
         window.addEventListener('blur', leave);
-        return () => window.removeEventListener('blur', leave);
+        window.addEventListener('pagehide', leave);
+        return () => {
+            window.removeEventListener('blur', leave);
+            window.removeEventListener('pagehide', leave);
+        };
+    }, []);
+
+    const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
+    const inFolder = place.at === 'save' ? '' : place.at === 'list' ? place.type : place.path;
+    const here = [model.folder, inFolder].filter(Boolean).join('/');
+    // so reloading the tab leads to the same place
+    useEffect(() => {
+        if (place.at === 'save') return;
+        history.replaceState(null, '', addressOf({ repo: repoName, path: here }));
+    }, [here]);
+    useEffect(() => {
+        document.title = `Edit ${title ?? model.repo.name}`;
+        // the button on GitHub was pressed again, maybe on another page
+        const listen = (message: { cdcm?: string; repo?: string; path?: string }) => {
+            if (message.cdcm === 'go' && message.repo === repoName && message.path) void go(findStart(model, message.path));
+        };
+        chrome.runtime.onMessage.addListener(listen);
+        return () => chrome.runtime.onMessage.removeListener(listen);
     }, []);
 
     const { edits } = model;
-    const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
     const settings = model.site.data.filter((file) => file.field);
     const isAt = (at: Place['at'], key: string) =>
         (at === 'data' && place.at === 'data' && place.path === key) ||
@@ -230,7 +308,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
                     {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
                 </button>
-                <button type="button" class="tool" aria-label="Close the editor" title="Close" onClick={() => void flush().then(close)}>×</button>
+                <a class="repo" href={`https://github.com/${repoName}`} target="_blank" rel="noopener">See the repo</a>
             </header>
             <nav aria-label="Content">
                 {typesOf(model).map(({ name }) => (
@@ -521,4 +599,4 @@ function SavePage({ model, go, refresh, onSignOut }: { model: Model; go: Go; ref
     );
 }
 
-render(<App />, document.getElementById('app')!);
+render(isTooltip ? <Tooltip /> : <App />, document.getElementById('app')!);
