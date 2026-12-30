@@ -25,7 +25,7 @@ export async function run([command, folder = '.']: string[]): Promise<number> {
 
     const errors = site.problems.filter(({ level }) => level === 'error').length;
     console.log(
-        `${plural(site.items.length, 'item')} in ${plural(site.types.length, 'content type')}, ` +
+        `${plural(site.items.length, 'item')} in ${plural(site.types.length, 'content folder')}, ` +
             `${plural(site.data.length, 'data file')}: ${plural(errors, 'error')}, ` +
             plural(site.problems.length - errors, 'warning')
     );

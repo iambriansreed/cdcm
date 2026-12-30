@@ -51,7 +51,7 @@ export type Problem = {
 export type ContentType = {
     /** the folder that holds the items */
     name: string;
-    /** the layout file that describes it */
+    /** its layout.html */
     layout: string;
     fields: Fields;
 };

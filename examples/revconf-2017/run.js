@@ -1,5 +1,5 @@
 // Checks the content of the 2017 Revolution Conference website, the site CDCM
-// started from, using the layouts in this folder. The content itself is
+// started from, using the layouts in `site`. The content itself is
 // downloaded, because it belongs to the people who wrote it.
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -16,8 +16,7 @@ if (!fs.existsSync(site))
         { stdio: 'inherit' }
     );
 
-fs.cpSync(path.join(here, '_layouts'), path.join(site, '_layouts'), { recursive: true });
-fs.cpSync(path.join(here, '_data'), path.join(site, '_data'), { recursive: true });
+fs.cpSync(path.join(here, 'site'), site, { recursive: true });
 // these two were at the top of the repo in 2017
 for (const name of ['schedule.json', 'social-media.json'])
     fs.copyFileSync(path.join(site, name), path.join(site, '_data', name));

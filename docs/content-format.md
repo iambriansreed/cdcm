@@ -1,6 +1,6 @@
 # Content format
 
-A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and layouts say what each kind of content looks like and how to edit it.
+A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and each content folder has a layout that says what its content looks like and how to edit it.
 
 ## Folder structure
 
@@ -8,23 +8,26 @@ This is a whole site, starting from the top folder of the repo. Names ending in 
 
 ```
 my-website/
-├── _layouts/                  REQUIRED  how content looks and how it's edited
-│   ├── page.html              one layout for each content folder
-│   ├── person.html
-│   └── post.html
+├── _layouts/                  REQUIRED
+│   └── layout.html            REQUIRED  the design around every page
 │
 ├── _data/                     REQUIRED  content there is only one of
 │   ├── site.json              REQUIRED  the site's title and settings
 │   ├── menu.json              optional  the menu
 │   └── menu.edit.yml          optional  how to edit menu.json
 │
-├── pages/                     a content folder, described by page.html
+├── pages/                     a content folder
+│   ├── layout.html            REQUIRED  how one page looks and how it's edited
 │   └── about.md               one page, in a single file
 │
-├── posts/                     a content folder, described by post.html
+├── posts/                     a content folder
+│   ├── layout.html            REQUIRED  how one post looks and how it's edited
+│   ├── index.html             optional  the page at /posts/ that lists them all
 │   └── hello-world.md         one post, in a single file
 │
-└── people/                    a content folder, described by person.html
+└── people/                    a content folder
+    ├── layout.html            REQUIRED  how one person looks and how they're edited
+    ├── index.html             optional  the page at /people/ that lists them all
     └── brian-reed/            one person, in a folder of their own
         ├── details.json
         ├── bio.md
@@ -35,26 +38,26 @@ my-website/
 
 | Path | Rule |
 | --- | --- |
-| `_layouts/` | Required, with at least one layout that describes a content folder |
+| `_layouts/layout.html` | Required |
 | `_data/site.json` | Required, with a `title` |
-| Content folders | You choose the names. `pages`, `posts` and `people` are only examples. Each one needs a layout, and a layout whose folder is missing or empty gets a warning |
+| Content folders | At least one. You choose the names: `pages`, `posts` and `people` are only examples |
+| `layout.html` in each content folder | Required. It's what makes a folder a content folder |
 | Everything else | Optional |
 
-The names `_layouts`, `_data` and `site.json` are fixed. A site that's missing something required can't be published.
+A site that's missing something required can't be published. A content folder with nothing in it yet gets a warning.
 
 ### What's ignored
 
 Inside a content folder, files and folders that start with `.` or `_` are skipped, and so are readmes. That leaves room for drafts, instructions, and a `.template/` folder to copy from.
 
-## Content types
+## Content folders
 
-A layout describes a folder when its header has a `content` setting. The folder must be at the top of the repo, and one layout describes it.
+A folder at the top of the repo is a content folder when it has a `layout.html` in it. That file is the design for one item, and its header says how to edit one.
 
-This is `_layouts/person.html`, which describes the `people/` folder:
+This is `people/layout.html`:
 
 ```html
 ---
-content: people
 edit:
   name: { type: text, required: true }
   role: { type: select, options: [Speaker, Organizer], multiple: true }
@@ -64,6 +67,8 @@ edit:
 ---
 <h1>{{ page.name }}</h1>
 ```
+
+The result goes inside `_layouts/layout.html`, which holds the parts every page shares, such as the menu and the footer.
 
 `edit` lists the fields. Each is either the name of an editor (`website: url`) or a group of settings.
 
@@ -80,7 +85,7 @@ edit:
 | `url` | A web address, or a path on the site such as `/about` |
 | `email` | An email address |
 | `select` | One of `options` |
-| `reference` | The id or slug of an item in the content type named by `to` |
+| `reference` | The id or slug of an item in the content folder named by `to` |
 | `image` | A picture in the item's folder, with `file`. Without it, the path or address as text |
 | `list` | A list of text, or of groups when it has `fields` |
 | `group` | Named values, described by `fields` |
@@ -100,7 +105,7 @@ edit:
 
 ## Items
 
-An item's id is its folder name, or its file name without the extension. A `slug` value, if it has one, is used for its address instead. Two items of one type can't share an address.
+An item's id is its folder name, or its file name without the extension. A `slug` value, if it has one, is used for its address instead. Two items in one folder can't share an address.
 
 In a folder, values are in `details.json`, except those with a `file` setting.
 
@@ -112,7 +117,6 @@ A page's own header can change how it's edited. `edit: code` changes the editor 
 
 ```html
 ---
-layout: page
 title: Hand-written page
 edit: code
 ---

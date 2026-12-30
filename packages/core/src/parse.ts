@@ -3,9 +3,14 @@ import { isRecord, parseHeader, parseJson, parseYaml } from './header.js';
 import { ContentType, DataFile, Field, Fields, Item, Problem, Site, Source } from './types.js';
 import { isEmpty, validateValue, validateValues } from './validate.js';
 
-const LAYOUT = /^_layouts\/[^/]+\.html$/;
+const LAYOUT = /^([^._/][^/]*)\/layout\.html$/;
+const OUTER_LAYOUT = '_layouts/layout.html';
 const DATA = /^_data\/([^/]+)\.json$/;
 const DETAILS = 'details.json';
+
+/** in a content folder: the design of one item, and the page that lists them all */
+const NOT_ITEMS = ['layout.html', 'index.html'];
+
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
 
 const SITE = '_data/site.json';
@@ -61,46 +66,30 @@ export async function parseSite(source: Source): Promise<Site> {
 
     /** the folders and files every site needs */
     function checkStructure() {
-        if (!paths.some((path) => LAYOUT.test(path)))
-            problem('_layouts', 'is required. Add this folder, with a layout for each content folder');
-        else if (types.length === 0 && !problems.some(({ path }) => LAYOUT.test(path)))
-            problem('_layouts', 'needs at least one layout with a `content` setting');
+        if (!paths.includes(OUTER_LAYOUT))
+            problem(OUTER_LAYOUT, 'is required. Add this file, with the design around every page');
 
         if (!paths.includes(SITE))
             problem(SITE, 'is required. Add this file, with at least a `title`');
 
+        if (types.length === 0)
+            problem('.', 'needs at least one content folder: a folder with a layout.html in it');
+
         for (const { name, layout } of types)
             if (!items.some(({ type }) => type === name))
-                problem(
-                    layout,
-                    `describes the folder \`${name}\`, which is missing or has nothing in it`,
-                    'content',
-                    'warning'
-                );
+                problem(layout, `is ready, but \`${name}\` has no content yet`, undefined, 'warning');
     }
 
+    /** a folder with a layout.html in it is a content type */
     async function readTypes() {
         const found = new Map<string, ContentType>();
 
-        for (const path of paths.filter((path) => LAYOUT.test(path))) {
-            const header = (await load(path, parseHeader))?.header;
-            // a layout without `content` is only a design, such as the outer page
-            if (header?.content === undefined) continue;
+        for (const path of paths) {
+            const name = path.match(LAYOUT)?.[1];
+            if (!name) continue;
 
-            const name = header.content;
-            if (typeof name !== 'string' || !/^[^._/\\][^/\\]*$/.test(name)) {
-                problem(path, 'must be the name of a folder at the top of the repo', 'content');
-                continue;
-            }
-            const existing = found.get(name);
-            if (existing) {
-                problem(path, `\`${name}\` is already described by ${existing.layout}`, 'content');
-                continue;
-            }
-
-            const fields = readFields(header.edit ?? {}, (text, field) =>
-                problem(path, text, field)
-            );
+            const edit = (await load(path, parseHeader))?.header.edit ?? {};
+            const fields = readFields(edit, (text, field) => problem(path, text, field));
             found.set(name, { name, layout: path, fields });
         }
 
@@ -112,7 +101,7 @@ export async function parseSite(source: Source): Promise<Site> {
     function checkReferences(fields: Fields, path: string, found: Map<string, ContentType>) {
         for (const [name, field] of Object.entries(fields)) {
             if (field.to && !found.has(field.to))
-                problem(path, `points to \`${field.to}\`, which no layout describes`, name);
+                problem(path, `points to \`${field.to}\`, which is not a content folder`, name);
             if (field.fields) checkReferences(field.fields, path, found);
         }
     }
@@ -125,7 +114,7 @@ export async function parseSite(source: Source): Promise<Site> {
             if (!path.startsWith(`${type.name}/`) || isIgnored(path)) continue;
             const [, first, ...rest] = path.split('/') as [string, string, ...string[]];
             if (rest.length === 0) {
-                if (/\.(md|html|json)$/.test(first)) files.push(path);
+                if (/\.(md|html|json)$/.test(first) && !NOT_ITEMS.includes(first)) files.push(path);
             } else {
                 folders.set(first, [...(folders.get(first) ?? []), rest.join('/')]);
             }
