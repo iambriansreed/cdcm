@@ -126,7 +126,7 @@ function Input(props: Props & { id: string; label: string }) {
         case 'url':
             return <input {...plain} type="text" inputMode="url" placeholder="https://" />;
         case 'select':
-            return field.multiple ? <Checks {...props} /> : <Choice {...props} options={field.options!.map((option) => ({ id: option, name: option }))} />;
+            return field.multiple ? <Checks {...props} /> : <Choice {...props} options={(field.options ?? []).map((option) => ({ id: option, name: option }))} />;
         case 'reference':
             return <Reference {...props} />;
         case 'list':
@@ -182,7 +182,7 @@ function Checks({ value, onChange, field }: Props) {
     const chosen = asList(value).map(String);
     return (
         <div class="checks">
-            {field.options!.map((option) => (
+            {(field.options ?? []).map((option) => (
                 <label class="check" key={option}>
                     <input type="checkbox" checked={chosen.includes(option)}
                         onChange={(event) => onChange(event.currentTarget.checked ? [...chosen, option] : chosen.filter((other) => other !== option))} />
@@ -222,23 +222,23 @@ function Reference(props: Props & { id: string }) {
     );
 }
 
-const move = <T,>(list: T[], from: number, to: number) => {
+export const move = <T,>(list: T[], from: number, to: number) => {
     const next = [...list];
     next.splice(to, 0, ...next.splice(from, 1));
     return next;
 };
 
-function Order({ index, count, onMove, onRemove, name }: { index: number; count: number; onMove: (to: number) => void; onRemove: () => void; name: string }) {
+export function Order({ index, count, onMove, onRemove, name }: { index: number; count: number; onMove: (to: number) => void; onRemove?: () => void; name: string }) {
     return (
         <span class="order">
             <button type="button" class="tool" disabled={index === 0} aria-label={`Move ${name} up`} title="Move up" onClick={() => onMove(index - 1)}>↑</button>
             <button type="button" class="tool" disabled={index === count - 1} aria-label={`Move ${name} down`} title="Move down" onClick={() => onMove(index + 1)}>↓</button>
-            <button type="button" class="tool" aria-label={`Remove ${name}`} title="Remove" onClick={onRemove}>×</button>
+            <button type="button" class="tool" aria-label={`Remove ${name}`} title="Remove" disabled={!onRemove} onClick={onRemove}>×</button>
         </span>
     );
 }
 
-function Texts({ value, onChange, label }: Props & { label: string }) {
+export function Texts({ value, onChange, label }: Pick<Props, 'value' | 'onChange'> & { label: string }) {
     const list = asList(value).map(String);
     return (
         <div class="texts">

@@ -1,6 +1,7 @@
 // The website being edited: what's on GitHub, with unsaved changes on top.
-import { parseSite, type Field, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
+import { folderUrl, itemUrl, parseSite, type Field, type Fields, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
 import { GitHubError, type FileChange, type GitHub, type Repo, type Saved, type Snapshot } from './github.ts';
+import { readForm, writeForm } from './forms.ts';
 import { isBlank, isEqual, mergeValues, writeJson, writePage, type Values } from './write.ts';
 
 /** `base` is the version it was made from, to notice when somebody else changed it too */
@@ -32,6 +33,23 @@ export const nameOf = (item: Item) =>
     [item.values.title, item.values.name].find((value) => typeof value === 'string' && value.trim()) as string ??
     humanize(item.id);
 
+export const few = (names: string[]) => (names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
+
+/** what decides the boxes for one kind of content, or for a file with settings */
+export type Form = {
+    path: string;
+    name: string;
+    isLayout: boolean;
+    fields: Fields;
+    /** how it is on GitHub */
+    before: Fields;
+    /** the folders or the data file that use it */
+    of: string[];
+    /** its items have a folder each, with room for files of their own */
+    inFolders: boolean;
+};
+const isForm = (path: string) => /^[^/]+\/layout\.html$|^_layouts\/[^/]+\.html$|\.edit\.yml$/.test(path);
+
 export const slugify = (text: string) =>
     text
         .normalize('NFKD')
@@ -41,6 +59,12 @@ export const slugify = (text: string) =>
         .replace(/^-+|-+$/g, '')
         .slice(0, 60)
         .replace(/-$/, '');
+
+function toBase64(bytes: Uint8Array) {
+    let text = '';
+    for (let i = 0; i < bytes.length; i += 8192) text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return btoa(text);
+}
 
 /** the folders of a repo that hold a website */
 export const websitesIn = (snapshot: Snapshot) =>
@@ -66,6 +90,11 @@ export class Model {
     #names = new Map<string, string>();
     /** drafts that no longer fit, because somebody changed the same file */
     dropped = 0;
+
+    /** the repo has something that can publish it */
+    get publishes() {
+        return this.#snapshot.files.some(({ path }) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(path));
+    }
 
     constructor(github: GitHub, repo: Repo, snapshot: Snapshot, folder: string, storage: Storage) {
         this.github = github;
@@ -161,6 +190,17 @@ export class Model {
 
     /** write an item's values to its files */
     async editItem(item: Item, values: Values) {
+        this.#write(item, values);
+        await this.#changed();
+    }
+
+    /** the same for many, which checks the website once */
+    async editItems(edits: { item: Item; values: Values }[]) {
+        for (const { item, values } of edits) this.#write(item, values);
+        await this.#changed();
+    }
+
+    #write(item: Item, values: Values) {
         const files = new Map<string, Values>();
         for (const [name, field] of Object.entries(item.fields)) {
             const file = item.sources[name]!;
@@ -186,7 +226,6 @@ export class Model {
                 else this.#set(file, { text: writeJson(old, merged) });
             }
         }
-        await this.#changed();
     }
 
     #restore(path: string) {
@@ -200,6 +239,26 @@ export class Model {
 
     /** add an item stored the way the others in its folder are. Returns its path */
     async addItem(type: string, name: string): Promise<string> {
+        const [path] = this.#create(type, [{ name }]);
+        await this.#changed();
+        return path!;
+    }
+
+    /** what a spreadsheet says. See csv.ts */
+    async importRows(type: string, rows: { item?: Item; name: string; id?: string; values: Values }[]) {
+        const fresh = rows.filter(({ item }) => !item);
+        const paths = this.#create(type, fresh);
+        // where a new one keeps its values is known once it's there
+        if (fresh.length) this.site = await this.#parse(this.changes);
+        const added = new Map(fresh.map((row, i) => [row, this.site.items.find(({ path }) => path === paths[i])]));
+        for (const row of rows) {
+            const item = row.item ?? added.get(row);
+            if (item) this.#write(item, { ...item.values, ...row.values });
+        }
+        await this.#changed();
+    }
+
+    #create(type: string, wanted: { name: string; id?: string }[]): string[] {
         const { fields } = this.site.types.find((other) => other.name === type)!;
         const others = this.site.items.filter((item) => item.type === type);
         const inFolders = others.length
@@ -210,18 +269,73 @@ export class Model {
         const taken = new Set(others.map(({ id }) => id.toLowerCase()));
         // these names mean something else in a content folder
         for (const word of ['index', 'layout', 'readme']) taken.add(word);
-        const slug = slugify(name) || 'new';
-        let id = slug;
-        for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
-
         const key = fields.title ? 'title' : fields.name ? 'name' : undefined;
-        const values = key ? { [key]: name } : {};
-        const path = `${type}/${id}`;
-        if (inFolders) this.#set(`${path}/details.json`, { text: writeJson('', values) });
-        else if (kind === 'json') this.#set(`${path}.json`, { text: writeJson('', values) });
-        else this.#set(`${path}.md`, { text: writePage('', values) || '\n' });
+        return wanted.map(({ name, id: chosen }) => {
+            const slug = chosen || slugify(name) || 'new';
+            let id = slug;
+            for (let n = 2; taken.has(id); n++) id = `${slug}-${n}`;
+            taken.add(id);
+
+            const values = key ? { [key]: name } : {};
+            const path = `${type}/${id}`;
+            if (inFolders) this.#set(`${path}/details.json`, { text: writeJson('', values) });
+            else if (kind === 'json') this.#set(`${path}.json`, { text: writeJson('', values) });
+            else this.#set(`${path}.md`, { text: writePage('', values) || '\n' });
+            return inFolders ? path : `${path}.${kind}`;
+        });
+    }
+
+    // ---------- forms ----------
+
+    /** a design shared by several websites isn't one website's to change */
+    get canEditForms() {
+        const root = this.folder ? `${this.folder}/` : '';
+        return this.repo.canPublish && this.forms.every(({ path }) => (this.#files.get(path)?.path ?? root + path) === root + path);
+    }
+
+    get forms(): Form[] {
+        const text = (path: string) => this.changes.get(path)?.text ?? this.#original(path);
+        const layouts = new Map<string, string[]>();
+        for (const { name, layout } of this.site.types) layouts.set(layout, [...(layouts.get(layout) ?? []), name]);
+        const forms = [...layouts].map(([path, of]): Form => {
+            // what a layout has when it doesn't say
+            const other = this.site.types.find(({ layout }) => layout === path)!.fields;
+            const fields = readForm(text(path), true);
+            return {
+                path, of, isLayout: true, name: few(of.map(humanize)),
+                fields: fields ?? other, before: readForm(this.#original(path), true) ?? (fields ? {} : other),
+                inFolders: this.site.items.some((item) => of.includes(item.type) && isFolder(item)),
+            };
+        });
+        forms.sort((a, b) => Number(b.of.includes('pages')) - Number(a.of.includes('pages')) || a.name.localeCompare(b.name));
+        for (const file of this.site.data) {
+            const path = file.path.replace(/\.json$/, '.edit.yml');
+            const isSite = file.path === '_data/site.json';
+            const fields = readForm(text(path), false);
+            if (!isSite && !fields) continue;
+            forms.push({ path, of: [file.path], isLayout: false, name: isSite ? 'Site settings' : (file.field?.label ?? humanize(file.name)), fields: fields ?? {}, before: readForm(this.#original(path), false) ?? {}, inFolders: false });
+        }
+        return forms;
+    }
+
+    async editForm(path: string, fields: Fields) {
+        this.#set(path, { text: writeForm(this.#original(path), !path.endsWith('.yml'), fields) });
         await this.#changed();
-        return inFolders ? path : `${path}.${kind}`;
+    }
+
+    /** the names of what doesn't fit a box, now that it has changed */
+    misfitsOf(form: Form, name: string): string[] {
+        const root = (field: string | undefined) => field?.match(/^[^.[]+/)?.[0];
+        if (!form.isLayout) return this.problems.some(({ path, field }) => path === form.of[0] && (field ?? '').replace(/^[^.[]+(\[\d+\])?\.?/, '').split(/[.[]/)[0] === name) ? [form.name] : [];
+        const wrong = this.problems.filter(({ field }) => root(field) === name);
+        return this.site.items
+            .filter((item) => form.of.includes(item.type) && wrong.some(({ path }) => path === item.path || path.startsWith(`${item.path}/`)))
+            .map(nameOf);
+    }
+
+    codeOf(path: string) {
+        const { owner, name, branch } = this.repo;
+        return `https://github.com/${owner}/${name}/blob/${branch}/${this.#files.get(path)?.path ?? path}`;
     }
 
     #filesOf(item: Item) {
@@ -229,14 +343,59 @@ export class Model {
         return all.filter((path) => path === item.path || path.startsWith(`${item.path}/`));
     }
 
-    async removeItem(item: Item) {
-        for (const path of this.#filesOf(item)) this.#set(path, { remove: true });
+    async removeItems(items: Item[]) {
+        for (const item of items) for (const path of this.#filesOf(item)) this.#set(path, { remove: true });
         await this.#changed();
     }
 
-    async undo(path: string) {
+    /** copies next to the originals, with their pictures */
+    async duplicate(items: Item[]) {
+        const copies: { path: string; name: string; item: Item }[] = [];
+        for (const item of items) {
+            const extension = item.path.match(/\.[^/.]+$/)?.[0] ?? '';
+            const stem = `${item.path.slice(0, item.path.length - extension.length)}-copy`;
+            const isTaken = (path: string) => [...this.#files.keys(), ...this.changes.keys()].some((file) => file === path || file.startsWith(`${path}/`));
+            let path = stem + extension;
+            for (let n = 2; isTaken(path); n++) path = `${stem}-${n}${extension}`;
+            for (const file of this.#filesOf(item)) {
+                const change = this.changes.get(file);
+                if (change?.remove) continue;
+                const to = path + file.slice(item.path.length);
+                if (change?.base64) this.#set(to, { base64: change.base64 });
+                else if (change || this.#texts.has(this.#files.get(file)!.sha)) this.#set(to, { text: change?.text ?? this.#original(file) });
+                else this.#set(to, { base64: toBase64(await this.github.bytes(this.repo, this.#files.get(file)!.sha)) });
+            }
+            copies.push({ path, name: `${nameOf(item)} (copy)`, item });
+        }
+        this.site = await this.#parse(this.changes);
+        for (const { path, name, item } of copies) {
+            const copy = this.site.items.find((other) => other.path === path);
+            const key = item.fields.title ? 'title' : item.fields.name ? 'name' : undefined;
+            if (!copy || !key) continue;
+            // two pages can't have one address
+            this.#write(copy, { ...copy.values, [key]: name, ...(copy.fields.slug && { slug: undefined }) });
+        }
+        await this.#changed();
+    }
+
+    /** the names of whatever refers to these, and would point to nothing without them */
+    mentionsOf(items: Item[]): string[] {
+        const isThere = (value: unknown, field: Field | undefined): boolean => {
+            if (!field || isBlank(value)) return false;
+            if (field.type === 'reference')
+                return [value].flat().some((entry) => items.some((item) => item.type === field.to && (item.id === entry || item.values.slug === entry)));
+            if (!field.fields) return false;
+            return [value].flat().some((group) => Object.entries(field.fields!).some(([name, inner]) => isThere((group as Values)?.[name], inner)));
+        };
+        return [
+            ...this.site.items.filter((item) => !items.includes(item) && Object.entries(item.fields).some(([name, field]) => isThere(item.values[name], field))).map(nameOf),
+            ...this.site.data.filter(({ value, field }) => isThere(value, field)).map(({ name, field }) => labelOf(name, field)),
+        ];
+    }
+
+    async undo(...paths: string[]) {
         for (const file of [...this.changes.keys()])
-            if (file === path || file.startsWith(`${path}/`)) this.changes.delete(file);
+            if (paths.some((path) => file === path || file.startsWith(`${path}/`))) this.changes.delete(file);
         await this.#changed();
     }
 
@@ -305,11 +464,28 @@ export class Model {
         );
     }
 
+    /** where something is on the published website, or its home page when that isn't sure */
+    pathOnSite(at: { item: string } | { type: string } | undefined): string {
+        const files = [...this.#files.keys()];
+        // a repo with more websites, or one in more designs, has them under addresses of its own
+        if (this.folder || !at || this.#snapshot.files.some(({ path }) => path.startsWith('_themes/'))) return '';
+        if ('type' in at) return files.includes(`${at.type}/index.html`) ? folderUrl(at.type).slice(1) : '';
+        const item = this.site.items.find(({ path }) => path === at.item);
+        const isPublished = files.some((file) => file === at.item || file.startsWith(`${at.item}/`));
+        // its address may be one of the changes
+        if (!item || !isPublished || (item.values.slug && this.edits.some(({ path }) => path === at.item))) return '';
+        return itemUrl(item).slice(1);
+    }
+
     get edits(): Edit[] {
         const edits = new Map<string, Edit>();
         for (const [path, change] of this.changes) {
             const [folder, second] = path.split('/') as [string, string];
             if (folder === 'assets') continue;
+            if (isForm(path)) {
+                edits.set(path, { path, name: `The form for ${this.forms.find((form) => form.path === path)?.name ?? humanize(second)}`, what: 'Changed' });
+                continue;
+            }
             if (folder === '_data') {
                 edits.set(path, { path, name: humanize(second.replace(/\.json$/, '')), what: 'Changed' });
                 continue;

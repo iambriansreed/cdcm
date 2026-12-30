@@ -3,32 +3,35 @@ title: Get started
 description: Make a website from the CDCM template and publish it on GitHub Pages.
 ---
 
-You need a free GitHub account. You don't need to install anything.
+You need a free GitHub account. You don't need to know any code.
 
-## 1. Copy the template
+## 1. Make the website
 
-[Make a repo from the template](https://github.com/new?template_name=cdcm-template&template_owner=iambriansreed). Give it a name and choose **Public**, because free accounts can only publish public repos.
+1. Add [the Chrome extension](extension.md). Press its icon, at the top right of Chrome, and choose **Make a new website**.
+2. Connect your GitHub account. You only do this once.
+3. Give the website a name, choose an address and press **Make it and put it online**.
 
-The name you give the repo decides the address:
+A minute or two later the website is there, and the editor gives you the link. From now on, every change you accept is published by itself.
 
-- With any name, such as `my-conference`, it's published at `your-name.github.io/my-conference/`.
-- With the name `your-name.github.io`, using your own username, it's published at `your-name.github.io`. Each account gets one of these.
+### Choose an address
 
-If the website belongs to a group, or you want its name in the address instead of yours, [create an organization](https://github.com/account/organizations/new) first. The free plan is enough. Then choose the organization as the **Owner** when you make the repo, and name it `org-name.github.io` to publish at `org-name.github.io`.
+- `your-name.github.io/my-conference/` works for as many websites as you like.
+- `your-name.github.io` is shorter. Each account gets one of these.
+- `org-name.github.io` is for a group, or for a website with a name of its own. Choose **A new organization** in the form. GitHub's own page for that opens, and the extension points at each box you have to fill in. It's free, and your website carries on by itself afterwards.
 
-## 2. Turn on publishing
+### Use your own domain
 
-In your new repo, go to **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+In the editor, open **Web address** and type your domain. The extension sets it up on GitHub, lists the records to add at the registrar where you bought it, and turns on the secure connection once the domain works. Visitors can't reach the website until you've added those records.
 
-## 3. Publish it
+### Without the extension
 
-Go to **Actions**, open **Publish website** and press **Run workflow**. When it finishes, the address is under **Settings**, then **Pages**.
+1. [Make a repo from the template](https://github.com/new?template_name=cdcm-template&template_owner=iambriansreed) and choose **Public**, because free accounts can only publish public repos. Its name decides the address: `my-conference`, or `your-name.github.io` for the short one.
+2. In the new repo, go to **Settings**, then **Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**.
+3. Go to **Actions**, open **Publish website** and press **Run workflow**. When it finishes, the address is under **Settings**, then **Pages**.
 
-You only do this once. From now on, every change you accept is published by itself.
+## 2. Make it yours
 
-## 4. Make it yours
-
-The easy way is [the Chrome extension](extension.md), which gives you a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
+The extension has a form for everything on the site. Without it, open a file on GitHub, press the pencil, change something and save.
 
 | To change | Open |
 | --- | --- |
@@ -39,7 +42,7 @@ The easy way is [the Chrome extension](extension.md), which gives you a form for
 | A sponsor | their folder in `sponsors` |
 | Any other page | `pages` |
 
-## 5. Ask people to help
+## 3. Ask people to help
 
 Every page about a talk, a person or a sponsor has a **Suggest a change to this page** link at the bottom. Send your speakers a link to their own page and ask them to fix it. With [the Chrome extension](extension.md) they get a form instead of a file.
 

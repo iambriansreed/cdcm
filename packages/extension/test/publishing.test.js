@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { GitHub, GitHubError } from '../src/github.ts';
-import { follow, progressOf } from '../src/publishing.ts';
+import { GitHub, GitHubError, NotAllowed } from '../src/github.ts';
+import { addressOfSite, buildNow, follow, progressOf, Refused, turnOn } from '../src/publishing.ts';
 import { FakeGitHub } from './fake-github.js';
 
 const repo = { owner: 'owner', name: 'site', branch: 'main', canPublish: true, archived: false };
@@ -49,4 +49,56 @@ test('following gives up when it takes too long, or when signed out', async () =
     await follow(async () => ({ stage: 'waiting' }), ({ stage }) => seen.push(stage), new AbortController().signal, Date.now() - 4 * 60_000, 1);
     await follow(async () => { throw new GitHubError('Sign in', 401); }, ({ stage }) => seen.push(stage), new AbortController().signal, Date.now(), 1);
     assert.deepEqual(seen, ['waiting', 'unknown', 'unknown']);
+});
+
+test('a build that made way for another one of the same change', async () => {
+    const fake = new FakeGitHub({});
+    globalThis.fetch = fake.fetch;
+    const hub = new GitHub(async () => 'token', 0);
+    const commit = await hub.head(repo);
+    const run = (id, more) => ({ id, name: 'Publish website', path: 'publish.yml', html_url: `#${id}`, ...more });
+    const dropped = run(5, { status: 'completed', conclusion: 'cancelled' });
+    // the other one isn't in GitHub's list yet
+    hub.runs = async () => [dropped];
+    assert.equal((await progressOf(hub, repo, commit, 4)).stage, 'waiting');
+    for (const id of [4, 6]) {
+        hub.runs = async () => [dropped, run(id, { ...running, conclusion: null })];
+        assert.deepEqual(await progressOf(hub, repo, commit, 4), { stage: 'building', run: `#${id}` });
+    }
+});
+
+const github = (fake) => {
+    globalThis.fetch = fake.fetch;
+    return new GitHub(async () => 'token', 0);
+};
+
+test('a website is turned on and built', async () => {
+    const fake = new FakeGitHub({});
+    fake.hasPages = false;
+    fake.builds = [{ run: done }];
+    const hub = github(fake);
+    await turnOn(hub, repo);
+    assert.ok(fake.hasPages);
+    const start = await buildNow(hub, repo);
+    assert.ok(fake.calls.includes('POST /repos/owner/site/actions/workflows/5/dispatches'), 'the one that publishes');
+    // the build from before doesn't count
+    assert.deepEqual(await progressOf(hub, repo, start.commit, start.after), { stage: 'waiting' });
+    await turnOn(hub, repo); // twice is fine
+});
+
+test('GitHub can refuse to turn it on', async () => {
+    const fake = new FakeGitHub({});
+    fake.allowsPages = false;
+    await assert.rejects(turnOn(github(fake), repo), Refused);
+});
+
+test("an organization that hasn't allowed the app is its own problem", async () => {
+    const message = 'Although you appear to have the correct authorization credentials, the `acme` organization has enabled OAuth App access restrictions';
+    globalThis.fetch = async () => new Response(JSON.stringify({ message }), { status: 403 });
+    await assert.rejects(turnOn(new GitHub(async () => 'token', 0), repo), NotAllowed);
+});
+
+test('the address of a website', () => {
+    assert.equal(addressOfSite({ owner: 'Brian', name: 'my-conference' }), 'brian.github.io/my-conference/');
+    assert.equal(addressOfSite({ owner: 'Brian', name: 'brian.github.io' }), 'brian.github.io');
 });

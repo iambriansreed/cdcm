@@ -8,12 +8,23 @@ export class GitHubError extends Error {
     }
 }
 
+/** organizations decide for themselves which apps may change their repos */
+export class NotAllowed extends GitHubError {
+    constructor() {
+        super("This organization hasn't allowed CDCM yet. One of its owners can grant it access on GitHub. Then try again.", 403);
+    }
+}
+
 export type Repo = {
     owner: string;
     name: string;
     /** the published branch */
     branch: string;
     canPublish: boolean;
+    /** may change the repo's settings */
+    canManage: boolean;
+    /** the website is turned on */
+    isOnline: boolean;
     archived: boolean;
 };
 
@@ -25,7 +36,10 @@ export type FileChange = { path: string; text?: string; base64?: string; remove?
 
 export type Saved = { kind: 'published'; url: string; commit: string } | { kind: 'suggested'; url: string };
 
-export type Run = { name: string; path: string; status: string; conclusion: string | null; html_url: string };
+export type Website = { url: string; domain?: string; /** GitHub has a certificate for the domain */ isCertified: boolean; /** always https */ isSecure: boolean };
+
+export type Workflow = { id: number; name: string; path: string };
+export type Run = { id: number; name: string; path: string; status: string; conclusion: string | null; html_url: string };
 
 const API = 'https://api.github.com';
 const wait = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -65,10 +79,38 @@ export class GitHub {
         if (response.status === 401) throw new GitHubError('Sign in to GitHub again.', 401);
         if (response.headers.get('x-ratelimit-remaining') === '0' || response.status === 429)
             throw new GitHubError('GitHub is limiting requests. Try again in a while.', 429);
+        if (response.status === 403 && /OAuth App access restrictions/i.test(reason)) throw new NotAllowed();
         throw new GitHubError(`GitHub said: ${reason}`, response.status);
     }
 
     user = () => this.#call<{ login: string; avatar_url: string }>('/user');
+
+    /** whose name this is on GitHub, if anybody's */
+    async account(name: string): Promise<'User' | 'Organization' | undefined> {
+        try {
+            return (await this.#call<{ type: 'User' | 'Organization' }>(`/users/${encodeURIComponent(name)}`)).type;
+        } catch (error) {
+            if (error instanceof GitHubError && error.status === 404) return;
+            throw error;
+        }
+    }
+
+    /** the organizations somebody is in. Without `isAll` some may be missing: GitHub keeps private memberships from apps that didn't ask */
+    async organizations(login: string): Promise<{ names: string[]; isAll: boolean }> {
+        type Owned = { owner: { login: string; type: string } };
+        const [all, shown, repos] = await Promise.all([
+            this.#call<{ login: string }[]>('/user/orgs?per_page=100').catch(() => undefined),
+            this.#call<{ login: string }[]>(`/users/${login}/orgs?per_page=100`).catch(() => []),
+            this.#call<Owned[]>('/user/repos?affiliation=organization_member&sort=pushed&per_page=100').catch(() => []),
+        ]);
+        const names = [...(all ?? []), ...shown, ...repos.filter(({ owner }) => owner.type === 'Organization').map(({ owner }) => owner)].map(({ login }) => login);
+        return { names: [...new Set(names)], isAll: Boolean(all) };
+    }
+
+    /** a new public repo with the template's files */
+    async copy(template: { owner: string; name: string }, to: { owner: string; name: string }): Promise<void> {
+        await this.#call(`/repos/${template.owner}/${template.name}/generate`, 'POST', { ...to, private: false });
+    }
 
     async repo(owner: string, name: string): Promise<Repo> {
         type Answer = {
@@ -76,7 +118,8 @@ export class GitHub {
             owner: { login: string };
             default_branch: string;
             archived: boolean;
-            permissions?: { push?: boolean };
+            has_pages?: boolean;
+            permissions?: { push?: boolean; maintain?: boolean; admin?: boolean };
         };
         const repo = await this.#call<Answer>(`/repos/${owner}/${name}`);
         return {
@@ -84,14 +127,20 @@ export class GitHub {
             name: repo.name,
             branch: repo.default_branch,
             canPublish: Boolean(repo.permissions?.push),
+            canManage: Boolean(repo.permissions?.admin || repo.permissions?.maintain),
+            isOnline: Boolean(repo.has_pages),
             archived: repo.archived,
         };
     }
 
+    /** the newest commit on the published branch */
+    async head({ owner, name, branch }: Pick<Repo, 'owner' | 'name' | 'branch'>): Promise<string> {
+        return (await this.#call<{ object: { sha: string } }>(`/repos/${owner}/${name}/git/ref/heads/${encodePath(branch)}`)).object.sha;
+    }
+
     async snapshot({ owner, name, branch }: Repo): Promise<Snapshot> {
         const at = `/repos/${owner}/${name}/git`;
-        const ref = await this.#call<{ object: { sha: string } }>(`${at}/ref/heads/${encodePath(branch)}`);
-        const commit = ref.object.sha;
+        const commit = await this.head({ owner, name, branch });
         type Tree = { sha: string; truncated: boolean; tree: { path: string; type: string; sha: string; mode: string }[] };
         const tree = await this.#call<Tree>(`${at}/trees/${commit}?recursive=1`);
         if (tree.truncated) throw new GitHubError('This repo has too many files to edit here.', 0);
@@ -185,8 +234,54 @@ export class GitHub {
 
     /** what GitHub does because of a commit */
     async runs({ owner, name }: Repo, commit: string): Promise<Run[]> {
-        const answer = await this.#call<{ workflow_runs: Run[] }>(`/repos/${owner}/${name}/actions/runs?head_sha=${commit}&event=push`);
+        const answer = await this.#call<{ workflow_runs: Run[] }>(`/repos/${owner}/${name}/actions/runs?head_sha=${commit}`);
         return answer.workflow_runs;
+    }
+
+    /** turn on the website, built by the repo's own workflow. The same as Settings, Pages, GitHub Actions */
+    async turnOn({ owner, name }: Repo): Promise<void> {
+        const at = `/repos/${owner}/${name}/pages`;
+        try {
+            await this.#call(at, 'POST', { build_type: 'workflow' });
+        } catch (error) {
+            // it was on already
+            if (!(error instanceof GitHubError) || error.status !== 409) throw error;
+            await this.#call(at, 'PUT', { build_type: 'workflow' });
+        }
+    }
+
+    /** where the website is */
+    async website({ owner, name }: Repo): Promise<Website> {
+        type Answer = { cname: string | null; html_url: string; https_enforced?: boolean; https_certificate?: { state: string } };
+        const pages = await this.#call<Answer>(`/repos/${owner}/${name}/pages`);
+        const isCertified = ['issued', 'uploaded', 'approved'].includes(pages.https_certificate?.state ?? '');
+        return { url: pages.html_url, ...(pages.cname && { domain: pages.cname }), isSecure: Boolean(pages.https_enforced), isCertified };
+    }
+
+    /** null goes back to the address on github.io */
+    async useDomain({ owner, name }: Repo, domain: string | null): Promise<void> {
+        await this.#call(`/repos/${owner}/${name}/pages`, 'PUT', { cname: domain });
+    }
+
+    async secure({ owner, name }: Repo): Promise<void> {
+        await this.#call(`/repos/${owner}/${name}/pages`, 'PUT', { https_enforced: true });
+    }
+
+    /** whether the domain leads to GitHub. undefined while GitHub is still looking */
+    async domainCheck({ owner, name }: Repo): Promise<boolean | undefined> {
+        const answer = await this.#call<{ domain?: { is_valid: boolean; is_served_by_pages?: boolean } } | undefined>(`/repos/${owner}/${name}/pages/health`);
+        return answer?.domain && answer.domain.is_valid && answer.domain.is_served_by_pages !== false;
+    }
+
+    async workflows({ owner, name }: Repo): Promise<Workflow[]> {
+        return (await this.#call<{ workflows: Workflow[] }>(`/repos/${owner}/${name}/actions/workflows`)).workflows;
+    }
+
+    /** the same as Actions, Run workflow */
+    async start({ owner, name, branch }: Repo, workflow: number): Promise<number | undefined> {
+        const at = `/repos/${owner}/${name}/actions/workflows/${workflow}/dispatches`;
+        const answer = await this.#call<{ workflow_run_id?: number } | undefined>(at, 'POST', { ref: branch, return_run_details: true });
+        return answer?.workflow_run_id;
     }
 
     /** how far a commit is on its way to GitHub Pages, once it's built */

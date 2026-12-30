@@ -2,19 +2,25 @@
 import { render } from 'preact';
 import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import type { DataFile, Item } from '@iambriansreed/cdcm-core';
+import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
+import { filtersOf, groupsOf } from './sift.ts';
+import { BulkBar, CsvPage } from './bulk.tsx';
+import { FormPage, FormsPage } from './forms.tsx';
+import { AddressPage } from './address.tsx';
+import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
 import { GitHub, GitHubError, type Saved, type Snapshot, type Repo } from './github.ts';
 import { humanize, labelOf, Model, nameOf, websitesIn, type Draft } from './model.ts';
-import { follow, isOver, progressOf, type Progress } from './publishing.ts';
-import { addressOf, forgetCode, gitHubTab, openEditor, openGitHub } from './tabs.ts';
+import { addressOfSite, buildNow, follow, isOver, progressOf, Refused, turnOn, type Progress } from './publishing.ts';
+import { addressOf, backToThisTab, endGuide, forgetCode, gitHubTab, openEditor, openGitHub, openGuide } from './tabs.ts';
 import type { Values } from './write.ts';
 
 const params = new URLSearchParams(location.search);
 const [owner = '', name = ''] = (params.get('repo') ?? '').split('/');
 const startPath = params.get('path') ?? '';
 
-const repoName = `${owner}/${name}`;
+const repoName = params.get('repo') ?? '';
 
 /** the same page is the tooltip on GitHub, and the editor in a tab */
 const isTooltip = window.parent !== window;
@@ -35,7 +41,9 @@ function App() {
     useEffect(() => void isSignedIn().then(setSignedIn), []);
     if (signedIn === undefined) return null;
     if (!signedIn) return <SignInPage onDone={() => setSignedIn(true)} />;
-    return <Loader onSignOut={() => void signOut().then(() => setSignedIn(false))} />;
+    const leave = () => void signOut().then(() => setSignedIn(false));
+    if (!owner) return <NewWebsite onSignOut={leave} />;
+    return <Loader onSignOut={leave} />;
 }
 
 // ---------- the tooltip ----------
@@ -142,10 +150,14 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
                 </>
             ) : (
                 <>
-                    <h1>Edit {name}</h1>
-                    <p>Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.</p>
+                    <h1>{owner ? `Edit ${name}` : 'Make a website'}</h1>
+                    <p>
+                        {owner
+                            ? 'Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.'
+                            : 'Your website lives in your GitHub account. Connect it once, and the rest happens here.'}
+                    </p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
-                    <p class="fine">It can change public repos you have access to, and only does when you press save. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
+                    <p class="fine">It can change public repos you have access to, and only does when you say so. It can't see private ones. It can see which organizations you're in, so you can pick one for a new website. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
             )}
             {error && <p class="mistake" role="alert">{error}</p>}
@@ -222,15 +234,21 @@ function Loader({ onSignOut }: { onSignOut: () => void }) {
 
 type Place =
     | { at: 'list'; type: string }
+    | { at: 'csv'; type: string }
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
+    | { at: 'forms' }
+    | { at: 'form'; path: string }
     | { at: 'save' }
-    | { at: 'publishing' };
+    | { at: 'publishing' }
+    | { at: 'online' }
+    | { at: 'address' };
 
 function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
     const item = model.site.items.find((item) => item.path === path || path.startsWith(`${item.path}/`));
     if (item) return { at: 'item', path: item.path };
+    if (model.canEditForms && model.forms.some((form) => form.path === path)) return { at: 'form', path };
     if (model.site.data.some((file) => file.path === path && file.field)) return { at: 'data', path };
     const type = model.site.types.find(({ name }) => name === path.split('/')[0]) ?? typesOf(model)[0];
     return { at: 'list', type: type?.name ?? '' };
@@ -243,7 +261,10 @@ const typesOf = (model: Model) =>
 const dataName = (file: DataFile) => (file.path === '_data/site.json' ? 'Site settings' : (file.field?.label ?? humanize(file.name)));
 
 function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
-    const [place, setPlace] = useState<Place>(() => findStart(model));
+    const [place, setPlace] = useState<Place>(() =>
+        // a new website goes on to its address right away. They saw it in the form
+        params.has('new') && !model.repo.isOnline ? { at: 'online' } : findStart(model)
+    );
     const [, setVersion] = useState(0);
     const refresh = () => setVersion((version) => version + 1);
     const waiting = useRef<{ timer: number; run: () => Promise<void> }>(null);
@@ -280,11 +301,11 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
     }, []);
 
     const title = (model.site.data.find((file) => file.path === '_data/site.json')?.value as Values | undefined)?.title;
-    const inFolder = place.at === 'save' || place.at === 'publishing' ? '' : place.at === 'list' ? place.type : place.path;
+    const inFolder = 'type' in place ? place.type : 'path' in place ? place.path : '';
     const here = [model.folder, inFolder].filter(Boolean).join('/');
     // so reloading the tab leads to the same place
     useEffect(() => {
-        if (place.at === 'save' || place.at === 'publishing') return;
+        if (!('path' in place || 'type' in place)) return;
         history.replaceState(null, '', addressOf({ repo: repoName, path: here }));
     }, [here]);
     useEffect(() => {
@@ -297,11 +318,20 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
         return () => chrome.runtime.onMessage.removeListener(listen);
     }, []);
 
-    const { edits } = model;
+    // it moves when they give it a domain
+    const [site, setSite] = useState('');
+    const { isOnline } = model.repo;
+    useEffect(() => {
+        if (!isOnline) return;
+        const show = (url: string) => setSite(url.replace(/\/?$/, '/'));
+        void model.github.website(model.repo).then(({ url }) => show(url), () => show(`https://${addressOfSite(model.repo)}`));
+    }, [isOnline, publishing.now?.since]);
+
+    const { edits, canEditForms } = model;
     const settings = model.site.data.filter((file) => file.field);
     const isAt = (at: Place['at'], key: string) =>
         (at === 'data' && place.at === 'data' && place.path === key) ||
-        (at === 'list' && ((place.at === 'list' && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
+        (at === 'list' && (((place.at === 'list' || place.at === 'csv') && place.type === key) || (place.at === 'item' && place.path.startsWith(`${key}/`))));
 
     return (
         <div class="app">
@@ -313,7 +343,12 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 <button type="button" class={edits.length ? 'primary' : ''} disabled={!edits.length} onClick={() => void go({ at: 'save' })}>
                     {edits.length ? `Save ${edits.length === 1 ? '1 change' : `${edits.length} changes`}` : 'No changes yet'}
                 </button>
-                <a class="repo" href={`https://github.com/${repoName}`} target="_blank" rel="noopener">See the repo</a>
+                {site && (
+                    <a class="button plain" href={site + model.pathOnSite(place.at === 'item' ? { item: place.path } : place.at === 'list' ? { type: place.type } : undefined)} target="_blank" rel="noopener" title="Opens the published website in a new tab">View site</a>
+                )}
+                <a class="tool github" href={`https://github.com/${repoName}`} target="_blank" rel="noopener" aria-label="See the repo on GitHub" title="See the repo on GitHub">
+                    <svg width="22" height="22" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0c4.42 0 8 3.58 8 8a8.013 8.013 0 0 1-5.45 7.59c-.4.08-.55-.17-.55-.38 0-.27.01-1.13.01-2.2 0-.75-.25-1.23-.54-1.48 1.78-.2 3.65-.88 3.65-3.95 0-.88-.31-1.59-.82-2.15.08-.2.36-1.02-.08-2.12 0 0-.67-.22-2.2.82-.64-.18-1.32-.27-2-.27-.68 0-1.36.09-2 .27-1.53-1.03-2.2-.82-2.2-.82-.44 1.1-.16 1.92-.08 2.12-.51.56-.82 1.28-.82 2.15 0 3.06 1.86 3.75 3.64 3.95-.23.2-.44.55-.51 1.07-.46.21-1.61.55-2.33-.66-.15-.24-.6-.83-1.23-.82-.67.01-.27.38.01.53.34.19.73.9.82 1.13.16.45.68 1.31 2.69.94 0 .67.01 1.3.01 1.49 0 .21-.15.45-.55.38A7.995 7.995 0 0 1 0 8c0-4.42 3.58-8 8-8Z" /></svg>
+                </a>
             </header>
             <nav aria-label="Content">
                 {typesOf(model).map(({ name }) => (
@@ -328,6 +363,11 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                         {dataName(file)}
                     </button>
                 ))}
+                {(canEditForms || (model.repo.canManage && model.repo.isOnline)) && <hr />}
+                {canEditForms && <button type="button" aria-current={place.at === 'forms' || place.at === 'form'} onClick={() => void go({ at: 'forms' })}>Forms</button>}
+                {model.repo.canManage && model.repo.isOnline && (
+                    <button type="button" aria-current={place.at === 'address'} onClick={() => void go({ at: 'address' })}>Web address</button>
+                )}
                 <span class="space" />
                 <button type="button" class="quiet" onClick={() => void flush().then(onSignOut)}>Sign out</button>
             </nav>
@@ -338,12 +378,34 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                     </p>
                 )}
                 {model.repo.archived && <p class="note">This website is archived, so changes can't be saved.</p>}
+                {place.at === 'list' && !model.repo.isOnline && model.repo.canManage && model.publishes && (
+                    <div class="note offer">
+                        <p>This website isn't online yet. It'll be at <strong>{addressOfSite(model.repo)}</strong>, where anybody can see it.</p>
+                        <button type="button" class="primary" onClick={() => void go({ at: 'online' })}>Put it online</button>
+                    </div>
+                )}
                 {place.at === 'list' && <List key={place.type} model={model} type={place.type} go={go} refresh={refresh} />}
+                {place.at === 'csv' && <CsvPage key={place.type} model={model} type={place.type} refresh={refresh} onBack={() => void go({ at: 'list', type: place.type })} onDone={() => void go({ at: 'list', type: place.type })} />}
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
-                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={publishing.start} />}
+                {place.at === 'forms' && <FormsPage model={model} onOpen={(path) => void go({ at: 'form', path })} />}
+                {place.at === 'form' && <FormPage key={place.path} model={model} path={place.path} later={later} flush={flush} refresh={refresh} onBack={() => void go({ at: 'forms' })} />}
+                {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={(commit, url) => publishing.start({ commit, url })} />}
+                {place.at === 'online' && (
+                    <OnlinePage
+                        model={model}
+                        onStart={(start) => {
+                            publishing.start({ ...start, isFirst: true, url: `https://github.com/${repoName}/actions` });
+                            void go({ at: 'publishing' });
+                        }}
+                    />
+                )}
+                {place.at === 'address' && <AddressPage model={model} onBuild={(start) => publishing.start({ ...start, url: `https://github.com/${repoName}/actions` })} />}
                 {place.at === 'publishing' && publishing.now && (
                     <PublishingPage
+                        model={model}
+                        onTurnOn={() => void go({ at: 'online' })}
+                        onAddress={() => void go({ at: 'address' })}
                         now={publishing.now}
                         onDone={() => {
                             // once they've seen how it ended, the header can let go of it
@@ -359,7 +421,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
 
 // ---------- publishing ----------
 
-type Publishing = { commit: string; since: number; url: string; progress: Progress };
+type Publishing = { commit: string; after?: number; /** the first time, so there's no change to talk about */ isFirst?: boolean; since: number; url: string; progress: Progress };
 
 /** follows the last change they published, also after the tab is loaded again */
 function usePublishing(model: Model) {
@@ -373,12 +435,12 @@ function usePublishing(model: Model) {
         if (!now || isOver(now.progress)) return;
         const control = new AbortController();
         const show = (progress: Progress) => setNow((now) => now && { ...now, progress });
-        void follow(() => progressOf(model.github, model.repo, now.commit), show, control.signal, now.since);
+        void follow(() => progressOf(model.github, model.repo, now.commit, now.after), show, control.signal, now.since);
         return () => control.abort();
-    }, [now?.commit]);
+    }, [now?.commit, now?.since]);
     return {
         now,
-        start: (commit: string, url: string) => setNow({ commit, url, since: Date.now(), progress: { stage: 'waiting' } }),
+        start: (start: Omit<Publishing, 'since' | 'progress'>) => setNow({ ...start, since: Date.now(), progress: { stage: 'waiting' } }),
         forget: () => setNow(undefined),
     };
 }
@@ -403,6 +465,8 @@ const STEPS = [
     ['uploading', 'Putting it online'],
 ] as const;
 
+const LIVE_FIRST: [title: string, text: string] = ['Your website is online', 'From now on, every change you publish goes online by itself.'];
+
 const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = {
     live: ["It's live", 'Anybody who visits the website sees your change. If you still see the old version, reload the page.'],
     failed: ["The website couldn't be built", "Your change is saved on GitHub, but the website still shows the old version. GitHub's page about the build says what went wrong."],
@@ -411,15 +475,16 @@ const ENDS: Partial<Record<Progress['stage'], [title: string, text: string]>> = 
     unknown: ['Your change is saved', 'This takes longer than it should. GitHub can tell you how far it is.'],
 };
 
-function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }) {
+function PublishingPage({ model, now, onDone, onTurnOn, onAddress }: { model: Model; now: Publishing; onDone: () => void; onTurnOn: () => void; onAddress: () => void }) {
     const { stage, run, site } = now.progress;
     const top = useRef<HTMLHeadingElement>(null);
     useEffect(() => top.current?.focus(), []);
     const at = stage === 'live' ? STEPS.length : STEPS.findIndex(([name]) => name === stage);
-    const end = ENDS[stage];
+    const end = stage === 'live' && now.isFirst ? LIVE_FIRST : ENDS[stage];
+    const { repo } = model;
     return (
         <div class="done">
-            <h1 ref={top} tabIndex={-1}>{end?.[0] ?? 'Publishing'}</h1>
+            <h1 ref={top} tabIndex={-1}>{end?.[0] ?? (now.isFirst ? 'Putting it online' : 'Publishing')}</h1>
             {at >= 0 && (
                 <ol class="steps">
                     {STEPS.map(([name, words], i) => {
@@ -428,7 +493,7 @@ function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }
                         return (
                             <li key={name} class={state} aria-current={state === 'now' ? 'step' : undefined}>
                                 {state === 'ready' ? <span class="tick" aria-hidden="true">✓</span> : state === 'now' ? <Busy /> : <span class="dot" aria-hidden="true" />}
-                                {words}
+                                {i === 0 && now.isFirst ? 'Turned on publishing' : words}
                                 {state === 'ready' && <span class="hidden">, done</span>}
                             </li>
                         );
@@ -437,10 +502,82 @@ function PublishingPage({ now, onDone }: { now: Publishing; onDone: () => void }
             )}
             <p role="status">{end?.[1] ?? 'This usually takes about a minute. You can keep editing, and the top of the page tells you when it\'s live.'}</p>
             <div class="row">
-                {stage === 'live' && site && <a class="button primary" href={site} target="_blank" rel="noopener">See the website</a>}
+                {stage === 'off' && repo.canManage && <button type="button" class="primary" onClick={onTurnOn}>Put it online</button>}
+                {stage === 'live' && <a class="button primary" href={site ?? `https://${addressOfSite(repo)}`} target="_blank" rel="noopener">See the website</a>}
                 <button type="button" onClick={onDone}>Keep editing</button>
+                {stage === 'live' && now.isFirst && repo.canManage && <button type="button" onClick={onAddress}>Use your own domain</button>}
                 <a href={run ?? now.url} target="_blank" rel="noopener">See it on GitHub</a>
             </div>
+        </div>
+    );
+}
+
+/** turning on the website the first time */
+function OnlinePage({ model, onStart }: { model: Model; onStart: (start: { commit: string; after: number }) => void }) {
+    const { github, repo } = model;
+    const [refused, setRefused] = useState(false);
+    const [error, setError] = useState<Error>();
+    const [round, setRound] = useState(0);
+    const top = useRef<HTMLHeadingElement>(null);
+    useEffect(() => top.current?.focus(), [refused]);
+
+    async function build() {
+        setError(undefined);
+        try {
+            const start = await buildNow(github, repo);
+            repo.isOnline = true;
+            onStart(start);
+        } catch (problem) {
+            setError(problem as Error);
+        }
+    }
+    useEffect(() => {
+        setError(undefined);
+        void turnOn(github, repo).then(build, (problem) => {
+            if (problem instanceof Refused) setRefused(true);
+            else setError(problem);
+        });
+    }, [round]);
+    // they're turning it on in GitHub's settings. Carry on as soon as it's done
+    useEffect(() => {
+        if (!refused) return;
+        const timer = setInterval(async () => {
+            const now = await github.repo(repo.owner, repo.name).catch(() => undefined);
+            if (!now?.isOnline) return;
+            clearInterval(timer);
+            void backToThisTab().catch(() => {});
+            void build();
+        }, 3000);
+        return () => {
+            clearInterval(timer);
+            void endGuide();
+        };
+    }, [refused]);
+
+    if (refused)
+        return (
+            <div class="done">
+                <h1 ref={top} tabIndex={-1}>One step on GitHub</h1>
+                <p>GitHub wants you to turn this on yourself. It takes two clicks, and CDCM points at both of them: the menu under <strong>Source</strong>, and <strong>GitHub Actions</strong> in it.</p>
+                <p role="status">Then come back here. The rest goes by itself.</p>
+                {error && <Mistake error={error} />}
+                <div class="row">
+                    <button type="button" class="primary" onClick={() => void openGuide({ kind: 'pages', owner: repo.owner, name: repo.name }, `https://github.com/${repo.owner}/${repo.name}/settings/pages`)}>Open the settings</button>
+                    <button type="button" onClick={() => void build()}>I've done it</button>
+                </div>
+            </div>
+        );
+    return (
+        <div class="done">
+            <h1 ref={top} tabIndex={-1}>Putting it online</h1>
+            {error ? (
+                <>
+                    <Mistake error={error} />
+                    <button type="button" onClick={() => setRound(round + 1)}>Try again</button>
+                </>
+            ) : (
+                <p role="status">Turning on publishing</p>
+            )}
         </div>
     );
 }
@@ -449,16 +586,36 @@ type Go = (place: Place) => Promise<void>;
 
 function List({ model, type, go, refresh }: { model: Model; type: string; go: Go; refresh: () => void }) {
     const [search, setSearch] = useState('');
+    const [show, setShow] = useState('');
     const [adding, setAdding] = useState<string>();
+    /** the ones they checked */
+    const [picked, setPicked] = useState(new Set<string>());
+    const lastPicked = useRef(0);
     const found = model.site.types.find(({ name }) => name === type);
     if (!found) return <p>There's nothing to edit here yet.</p>;
 
     const picture = Object.entries(found.fields).find(([, field]) => field.type === 'image')?.[0];
-    const items = model.site.items
-        .filter((item) => item.type === type && nameOf(item).toLowerCase().includes(search.toLowerCase()))
-        .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const states = new Map(model.edits.map((edit) => [edit.path, edit.what]));
+    const filters = filtersOf(model.site, type, states);
+    const filter = filters.find(({ key }) => key === show);
+    // or it would come back by itself after the next change
+    if (show && !filter) setShow('');
+    const items = model.site.items
+        .filter((item) => item.type === type && (!filter || filter.fits(item)) && nameOf(item).toLowerCase().includes(search.toLowerCase()))
+        .sort((a, b) => nameOf(a).localeCompare(nameOf(b)));
     const count = model.site.items.filter((item) => item.type === type).length;
+
+    /** with shift, everything between the last one and this one too */
+    function pick(index: number, isShift: boolean) {
+        const isOn = !picked.has(items[index]!.path);
+        const [from, to] = isShift ? [Math.min(index, lastPicked.current), Math.max(index, lastPicked.current)] : [index, index];
+        const next = new Set(picked);
+        for (const { path } of items.slice(from, to + 1)) isOn ? next.add(path) : next.delete(path);
+        lastPicked.current = index;
+        setPicked(next);
+    }
+    // a search can hide some of them. Those stay out of it
+    const chosen = items.filter(({ path }) => picked.has(path));
 
     async function add(event: Event) {
         event.preventDefault();
@@ -472,7 +629,12 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
         <>
             <div class="heading">
                 <h1>{humanize(type)}</h1>
-                {adding === undefined && <button type="button" onClick={() => setAdding('')}>Add new</button>}
+                {adding === undefined && (
+                    <div class="row">
+                        <button type="button" class="quiet" onClick={() => void go({ at: 'csv', type })}>Spreadsheet</button>
+                        <button type="button" onClick={() => setAdding('')}>Add new</button>
+                    </div>
+                )}
             </div>
             {adding !== undefined && (
                 <form class="adding" onSubmit={(event) => void add(event)}>
@@ -484,22 +646,43 @@ function List({ model, type, go, refresh }: { model: Model; type: string; go: Go
                     </div>
                 </form>
             )}
-            {count > 8 && (
-                <input type="search" class="search" aria-label={`Search ${humanize(type)}`} placeholder="Search" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />
+            {(count > 8 || (count > 1 && filters.length > 0)) && (
+                <div class="row sift">
+                    {count > 8 && <input type="search" class="search" aria-label={`Search ${humanize(type)}`} placeholder="Search" value={search} onInput={(event) => setSearch(event.currentTarget.value)} />}
+                    {filters.length > 0 && (
+                        <select aria-label="Show" value={filter ? show : ''} onChange={(event) => setShow(event.currentTarget.value)}>
+                            <option value="">Show everything</option>
+                            {groupsOf(filters).map(({ group, filters }) => {
+                                const options = filters.map(({ key, label, count }) => <option key={key} value={key}>{label} ({count})</option>);
+                                return group ? <optgroup key={group} label={group}>{options}</optgroup> : options;
+                            })}
+                        </select>
+                    )}
+                </div>
+            )}
+            {items.length > 0 && (
+                <BulkBar model={model} type={type} chosen={chosen} shown={items.length} refresh={refresh}
+                    onAll={() => setPicked(new Set([...picked, ...items.map(({ path }) => path)]))} onNone={() => setPicked(new Set())} />
             )}
             <ul class="items">
-                {items.map((item) => (
-                    <li key={item.path}>
-                        <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>
+                {items.map((item, index) => {
+                    const row = (
+                        <>
                             {picture && <Thumbnail model={model} path={typeof item.values[picture] === 'string' ? (item.values[picture] as string).replace(/^\//, '') : undefined} />}
                             <span class="name">{nameOf(item)}</span>
                             {model.problemsOf(item.path).length > 0 && <span class="badge bad">Fix this</span>}
                             {states.has(item.path) && <span class="badge">{states.get(item.path)}</span>}
-                        </button>
-                    </li>
-                ))}
+                        </>
+                    );
+                    return (
+                        <li key={item.path} class="pickable">
+                            <label class="pick"><input type="checkbox" aria-label={`Select ${nameOf(item)}`} checked={picked.has(item.path)} onClick={(event) => pick(index, event.shiftKey)} /></label>
+                            <button type="button" onClick={() => void go({ at: 'item', path: item.path })}>{row}</button>
+                        </li>
+                    );
+                })}
             </ul>
-            {items.length === 0 && <p>{search ? `Nothing matches "${search}".` : 'Nothing here yet.'}</p>}
+            {items.length === 0 && <p>{search || filter ? 'Nothing matches.' : 'Nothing here yet.'}</p>}
         </>
     );
 }
@@ -531,7 +714,7 @@ function ItemPage({ model, path, go, later, flush, refresh }: PageProps & { go: 
     }
     async function remove() {
         await flush();
-        await model.removeItem(item!);
+        await model.removeItems([item!]);
         refresh();
         await go({ at: 'list', type: item!.type });
     }
@@ -602,8 +785,9 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     const [message, setMessage] = useState(suggested);
     const [note, setNote] = useState('');
     const [busy, setBusy] = useState(false);
-    const [error, setError] = useState('');
+    const [error, setError] = useState<Error>();
     const [saved, setSaved] = useState<Saved>();
+    const [undoing, setUndoing] = useState(false);
     const { canPublish, archived } = model.repo;
     const top = useRef<HTMLHeadingElement>(null);
     useEffect(() => void (model.checked = true), []);
@@ -611,7 +795,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
 
     async function save(how: 'publish' | 'suggest') {
         setBusy(true);
-        setError('');
+        setError(undefined);
         try {
             const done = await model.save(how, message.trim() || suggested, note.trim());
             if (done.kind === 'published') onPublish(done.commit, done.url);
@@ -621,7 +805,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
             if (done.kind === 'published') await go({ at: 'publishing' });
         } catch (problem) {
             if (isSignOut(problem)) return onSignOut();
-            setError((problem as Error).message);
+            setError(problem as Error);
         } finally {
             setBusy(false);
             refresh();
@@ -629,6 +813,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     }
 
     const open = (path: string) => {
+        if (model.forms.some((form) => form.path === path)) return go({ at: 'form', path });
         if (path.startsWith('_data/')) return go({ at: 'data', path });
         return model.site.items.some((item) => item.path === path) ? go({ at: 'item', path }) : undefined;
     };
@@ -646,7 +831,17 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
 
     return (
         <>
-            <div class="heading"><h1>Save your changes</h1></div>
+            <div class="heading">
+                <h1>Save your changes</h1>
+                {edits.length > 1 && !undoing && <button type="button" class="quiet" onClick={() => setUndoing(true)}>Undo all</button>}
+            </div>
+            {undoing && (
+                <div class="note offer" role="alert">
+                    <p>All {edits.length} changes go away, and the website stays as it is.</p>
+                    <button type="button" class="bad" onClick={() => void model.undoAll().then(() => { setUndoing(false); refresh(); })}>Undo all</button>
+                    <button type="button" onClick={() => setUndoing(false)}>Keep them</button>
+                </div>
+            )}
             <ul class="items">
                 {edits.map((edit) => (
                     <li key={edit.path} class="row">
@@ -667,10 +862,11 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                             const file = model.site.data.find((file) => file.path === problem.path);
                             const top = problem.field?.split(/[.[]/)[0] ?? '';
                             const label = item ? labelOf(top, item.fields[top]) : '';
-                            const at = item?.path ?? file?.path;
+                            const form = model.forms.find((form) => form.path === problem.path);
+                            const at = item?.path ?? file?.path ?? form?.path;
                             return (
                                 <li key={problem.path + problem.field + problem.message}>
-                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : dataName(file!)}</button> : problem.path}
+                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : file ? dataName(file) : `The form for ${form!.name}`}</button> : problem.path}
                                     {': '}{label} {problem.message.replaceAll('`', '')}
                                 </li>
                             );
@@ -697,7 +893,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                     {!canPublish && <p class="help">The owners look at it before it goes on the website.</p>}
                 </>
             )}
-            {error && <p class="mistake" role="alert">{error}</p>}
+            {error && <Mistake error={error} />}
         </>
     );
 }

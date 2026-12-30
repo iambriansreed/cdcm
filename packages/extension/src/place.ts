@@ -1,4 +1,5 @@
 // Which repo a page on GitHub is about, and whether it holds a CDCM website
+import { TEMPLATE } from './config.ts';
 
 /** the first part of addresses that are GitHub's own pages, not people */
 const NOT_OWNERS = /^(settings|orgs|marketplace|topics|collections|sponsors|login|notifications|search|features|apps|new|explore|about|codespaces|pulls|issues|enterprise|users|organizations|trending|stars|dashboard)$/;
@@ -42,3 +43,6 @@ export async function isWebsite({ repo, path }: Place): Promise<boolean | undefi
     const answers = await Promise.all(folders.map((folder) => hasWebsite(repo, folder)));
     return answers.includes(true) || (answers.includes(undefined) ? undefined : false);
 }
+
+/** nobody edits the template. They make their own website from it */
+export const isTemplate = ({ repo }: Place) => repo.toLowerCase() === `${TEMPLATE.owner}/${TEMPLATE.name}`;

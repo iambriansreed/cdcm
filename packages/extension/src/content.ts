@@ -1,10 +1,13 @@
 // Runs on github.com. Puts an "Edit this website" button on repos that hold a
 // CDCM website. The editor opens in its own tab.
 import { showCode } from './code.ts';
-import { isWebsite, placeOf, type Place } from './place.ts';
+import { guide } from './guide.ts';
+import { isTemplate, isWebsite, placeOf, type Place } from './place.ts';
 import { closeTooltip, openTooltip } from './tooltip.ts';
 
 // ---------- the button ----------
+
+const open = (place: Place) => openTooltip(isTemplate(place) ? { repo: '', path: '', edit: true } : { ...place, edit: true });
 
 let button: HTMLElement | undefined;
 /** the website on this page */
@@ -24,15 +27,15 @@ function drawButton() {
             border-radius: 8px; padding: 14px 18px; cursor: pointer; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
         button:hover { background: #095724; }
         button:focus-visible { outline: 3px solid #0b6b2d; outline-offset: 3px; }
-    </style><button type="button">Edit this website</button>`;
-    root.querySelector('button')!.addEventListener('click', () => openTooltip({ ...place, edit: true }));
+    </style><button type="button">${isTemplate(place) ? 'Make your own website' : 'Edit this website'}</button>`;
+    root.querySelector('button')!.addEventListener('click', () => open(place));
     document.documentElement.append(button);
 }
 
 chrome.runtime.onMessage.addListener((message) => {
     if (message !== 'open') return;
     const place = placeOf(new URL(location.href));
-    if (place) openTooltip({ ...place, edit: true });
+    if (place) open(place);
 });
 
 // ---------- GitHub changes pages without loading them ----------
@@ -48,6 +51,7 @@ async function look() {
     closeTooltip();
 
     if (url.pathname.startsWith('/login/device')) return showCode();
+    void guide();
     const place = placeOf(url);
     if (!place) return;
     // "Suggest a change" on the website leads here: offer the friendly editor
@@ -57,7 +61,7 @@ async function look() {
     if (!(await isWebsite(place)) || url.pathname !== location.pathname) return;
     website = place;
     drawButton();
-    if (isSent) openTooltip({ ...place, edit: false });
+    if (isSent && !isTemplate(place)) openTooltip({ ...place, edit: false });
 }
 
 void look();

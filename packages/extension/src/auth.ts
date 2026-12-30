@@ -10,7 +10,8 @@ type Tokens = { access_token?: string; refresh_token?: string; expires_in?: numb
 
 const load = async () => (await chrome.storage.local.get(KEY))[KEY] as SignIn | undefined;
 export const isSignedIn = async () => Boolean(await load());
-export const signOut = () => chrome.storage.local.remove(KEY);
+/** and forget which organizations they used. See new.tsx */
+export const signOut = () => chrome.storage.local.remove([KEY, 'organizations']);
 
 async function keep(tokens: Tokens): Promise<string> {
     const signIn: SignIn = { token: tokens.access_token! };

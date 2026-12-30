@@ -25,6 +25,20 @@ export class FakeGitHub {
     calls = [];
     /** what GitHub says about a build, one answer after the other. The last one stays */
     builds = [{}];
+    hasPages = true;
+    /** GitHub lets the editor change settings */
+    allowsPages = true;
+    allowsCopy = true;
+    /** the website's domain, whether it leads to GitHub, and the certificate */
+    domain = null;
+    leadsHere = undefined;
+    certificate = undefined;
+    isSecure = false;
+    /** organizations that keep the app out */
+    closed = new Set();
+    organizations = ['acme'];
+    /** the ones only a token that may read them gets to see. undefined: it may not */
+    hidden = undefined;
 
     constructor(files, { user = 'brian', canPublish = true } = {}) {
         this.user = user;
@@ -62,6 +76,12 @@ export class FakeGitHub {
         return sha;
     }
 
+    /** a new repo with the same files */
+    copy({ owner, name }) {
+        this.hasPages = false;
+        this.repos.set(`${owner}/${name}`, new Map(this.repos.get('owner/site')));
+    }
+
     /** a branch's files as text */
     files(repo = 'owner/site', branch = 'main') {
         const { tree } = this.commits.get(this.repos.get(repo).get(branch));
@@ -75,6 +95,13 @@ export class FakeGitHub {
         const fail = (status, message) => ({ status, json: { message } });
 
         if (pathname === '/user') return ok({ login: this.user, avatar_url: '' });
+        if (pathname === `/users/${this.user}/orgs`) return ok(this.organizations.map((login) => ({ login })));
+        if (pathname === '/user/orgs') return this.hidden ? ok([...this.organizations, ...this.hidden].map((login) => ({ login }))) : fail(403, 'You need at least read:org scope');
+        if (pathname === '/user/repos') return ok([{ owner: { login: this.user, type: 'User' } }, ...['acme', 'studio-loom'].map((login) => ({ owner: { login, type: 'Organization' } }))]);
+        if (/^\/users\/[^/]+$/.test(pathname)) return this.organizations.includes(pathname.slice(7)) ? ok({ type: 'Organization' }) : fail(404, 'Not Found');
+        if (pathname.endsWith('/generate') && this.closed.has(body.owner))
+            return fail(403, `Although you appear to have the correct authorization credentials, the \`${body.owner}\` organization has enabled OAuth App access restrictions, meaning that data access to third-parties is limited.`);
+        if (pathname.endsWith('/generate')) return this.allowsCopy ? (this.copy(body), ok({}, 201)) : fail(422, 'Could not clone');
         if (pathname === '/graphql') {
             const repository = {};
             for (const [, name, sha] of body.query.matchAll(/(f\d+): object\(oid: "(\w+)"\)/g))
@@ -90,7 +117,7 @@ export class FakeGitHub {
         const [owner, name] = repo.split('/');
 
         if (!rest)
-            return ok({ name, owner: { login: owner }, default_branch: 'main', archived: false, permissions: { push: canPush } });
+            return ok({ name, owner: { login: owner }, default_branch: 'main', archived: false, has_pages: this.hasPages, permissions: { push: canPush, admin: canPush } });
         if (rest === 'forks') {
             const fork = `${this.user}/${name}`;
             if (!this.repos.has(fork)) this.repos.set(fork, new Map(refs));
@@ -106,9 +133,25 @@ export class FakeGitHub {
         }
         if (rest === 'actions/runs') {
             const { run } = this.builds.length > 1 ? this.builds.shift() : this.builds[0];
-            const tests = { name: 'Test', path: '.github/workflows/test.yml', status: 'completed', conclusion: 'success', html_url: 'https://github.com/tests' };
-            const publish = { name: 'Publish website', path: '.github/workflows/publish.yml', html_url: `https://github.com/${repo}/actions/runs/1` };
+            const tests = { id: 0, name: 'Test', path: '.github/workflows/test.yml', status: 'completed', conclusion: 'success', html_url: 'https://github.com/tests' };
+            const publish = { name: 'Publish website', path: '.github/workflows/publish.yml', html_url: `https://github.com/${repo}/actions/runs/1`, id: 1 };
             return ok({ workflow_runs: run ? [tests, { ...publish, conclusion: null, ...run }] : [] });
+        }
+        if (rest === 'actions/workflows') return ok({ workflows: [{ id: 4, name: 'Test', path: '.github/workflows/test.yml' }, { id: 5, name: 'Publish website', path: '.github/workflows/publish.yml' }] });
+        if (rest === 'actions/workflows/5/dispatches') return canPush ? ok({}) : fail(403, 'Must have admin rights');
+        if (rest === 'pages/health') return this.leadsHere === undefined ? ok({}, 202) : ok({ domain: { is_valid: this.leadsHere, is_served_by_pages: this.leadsHere } });
+        if (rest === 'pages') {
+            if (!this.allowsPages && method !== 'GET') return fail(403, 'Resource not accessible');
+            if (method === 'GET')
+                return ok({ cname: this.domain, html_url: this.domain ? `http://${this.domain}/` : `https://${owner}.github.io/${name}/`, https_enforced: this.isSecure, ...(this.certificate && { https_certificate: { state: this.certificate } }) });
+            if (method === 'PUT') {
+                if ('cname' in body) this.domain = body.cname;
+                if ('https_enforced' in body) this.isSecure = body.https_enforced;
+                return ok({});
+            }
+            if (method === 'POST' && this.hasPages) return fail(409, 'GitHub Pages is already enabled.');
+            this.hasPages = true;
+            return ok({}, 201);
         }
         if (rest === 'deployments') return ok(this.builds[0].upload ? [{ id: 7 }] : []);
         if (rest === 'deployments/7/statuses') return ok([{ environment_url: '', ...this.builds[0].upload }]);

@@ -1,7 +1,10 @@
 // Opening the editor in a tab of its own, and GitHub's page for the code
 import type { Code } from './auth.ts';
 
+/** without a repo it's the form for a new website */
 export type Target = { repo: string; path: string };
+
+export const NEW: Target = { repo: '', path: '' };
 
 export const addressOf = ({ repo, path }: Target) => `${chrome.runtime.getURL('editor.html')}?${new URLSearchParams({ repo, path })}`;
 
@@ -38,4 +41,19 @@ export const forgetCode = () => chrome.storage.session.remove('code');
 export async function gitHubTab(id: number | undefined) {
     const tab = id === undefined ? undefined : await chrome.tabs.get(id).catch(() => undefined);
     return tab?.url?.startsWith('https://github.com/login/device') ? id : undefined;
+}
+
+/** something they have to do on GitHub's own pages. See guide.ts */
+export type Guide = { kind: 'organization' | 'grant' | 'copy' | 'pages' | 'domain'; owner: string; name?: string; domain?: string };
+
+export async function openGuide(guide: Guide, url: string) {
+    await chrome.storage.session.set({ guide });
+    const here = await chrome.tabs.getCurrent();
+    await chrome.tabs.create({ url, ...(here && { openerTabId: here.id, index: here.index + 1 }) });
+}
+export const endGuide = () => chrome.storage.session.remove('guide');
+
+export async function backToThisTab() {
+    const tab = await chrome.tabs.getCurrent();
+    if (tab?.id !== undefined) await chrome.tabs.update(tab.id, { active: true });
 }
