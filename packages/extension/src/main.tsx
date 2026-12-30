@@ -6,6 +6,7 @@ import { Mistake } from './mistake.tsx';
 import { askForCode, currentToken, isSignedIn, SignedOut, signOut, waitForSignIn, type Code } from './auth.ts';
 import { filtersOf, groupsOf } from './sift.ts';
 import { BulkBar, CsvPage } from './bulk.tsx';
+import { FormPage, FormsPage } from './forms.tsx';
 import { AddressPage } from './address.tsx';
 import { NewWebsite } from './new.tsx';
 import { FieldInput, Group, readableProblem, Thumbnail, type Context } from './fields.tsx';
@@ -236,6 +237,8 @@ type Place =
     | { at: 'csv'; type: string }
     | { at: 'item'; path: string }
     | { at: 'data'; path: string }
+    | { at: 'forms' }
+    | { at: 'form'; path: string }
     | { at: 'save' }
     | { at: 'publishing' }
     | { at: 'online' }
@@ -245,6 +248,7 @@ function findStart(model: Model, from = startPath): Place {
     const path = model.folder ? from.slice(model.folder.length + 1) : from;
     const item = model.site.items.find((item) => item.path === path || path.startsWith(`${item.path}/`));
     if (item) return { at: 'item', path: item.path };
+    if (model.canEditForms && model.forms.some((form) => form.path === path)) return { at: 'form', path };
     if (model.site.data.some((file) => file.path === path && file.field)) return { at: 'data', path };
     const type = model.site.types.find(({ name }) => name === path.split('/')[0]) ?? typesOf(model)[0];
     return { at: 'list', type: type?.name ?? '' };
@@ -323,7 +327,7 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
         void model.github.website(model.repo).then(({ url }) => show(url), () => show(`https://${addressOfSite(model.repo)}`));
     }, [isOnline, publishing.now?.since]);
 
-    const { edits } = model;
+    const { edits, canEditForms } = model;
     const settings = model.site.data.filter((file) => file.field);
     const isAt = (at: Place['at'], key: string) =>
         (at === 'data' && place.at === 'data' && place.path === key) ||
@@ -359,11 +363,10 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                         {dataName(file)}
                     </button>
                 ))}
+                {(canEditForms || (model.repo.canManage && model.repo.isOnline)) && <hr />}
+                {canEditForms && <button type="button" aria-current={place.at === 'forms' || place.at === 'form'} onClick={() => void go({ at: 'forms' })}>Forms</button>}
                 {model.repo.canManage && model.repo.isOnline && (
-                    <>
-                        <hr />
-                        <button type="button" aria-current={place.at === 'address'} onClick={() => void go({ at: 'address' })}>Web address</button>
-                    </>
+                    <button type="button" aria-current={place.at === 'address'} onClick={() => void go({ at: 'address' })}>Web address</button>
                 )}
                 <span class="space" />
                 <button type="button" class="quiet" onClick={() => void flush().then(onSignOut)}>Sign out</button>
@@ -385,6 +388,8 @@ function Editor({ model, onSignOut }: { model: Model; onSignOut: () => void }) {
                 {place.at === 'csv' && <CsvPage key={place.type} model={model} type={place.type} refresh={refresh} onBack={() => void go({ at: 'list', type: place.type })} onDone={() => void go({ at: 'list', type: place.type })} />}
                 {place.at === 'item' && <ItemPage key={place.path} model={model} path={place.path} go={go} later={later} flush={flush} refresh={refresh} />}
                 {place.at === 'data' && <DataPage key={place.path} model={model} path={place.path} later={later} refresh={refresh} />}
+                {place.at === 'forms' && <FormsPage model={model} onOpen={(path) => void go({ at: 'form', path })} />}
+                {place.at === 'form' && <FormPage key={place.path} model={model} path={place.path} later={later} flush={flush} refresh={refresh} onBack={() => void go({ at: 'forms' })} />}
                 {place.at === 'save' && <SavePage model={model} go={go} refresh={refresh} onSignOut={onSignOut} onPublish={(commit, url) => publishing.start({ commit, url })} />}
                 {place.at === 'online' && (
                     <OnlinePage
@@ -815,6 +820,7 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
     }
 
     const open = (path: string) => {
+        if (model.forms.some((form) => form.path === path)) return go({ at: 'form', path });
         if (path.startsWith('_data/')) return go({ at: 'data', path });
         return model.site.items.some((item) => item.path === path) ? go({ at: 'item', path }) : undefined;
     };
@@ -863,10 +869,11 @@ function SavePage({ model, go, refresh, onSignOut, onPublish }: SaveProps) {
                             const file = model.site.data.find((file) => file.path === problem.path);
                             const top = problem.field?.split(/[.[]/)[0] ?? '';
                             const label = item ? labelOf(top, item.fields[top]) : '';
-                            const at = item?.path ?? file?.path;
+                            const form = model.forms.find((form) => form.path === problem.path);
+                            const at = item?.path ?? file?.path ?? form?.path;
                             return (
                                 <li key={problem.path + problem.field + problem.message}>
-                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : dataName(file!)}</button> : problem.path}
+                                    {at ? <button type="button" class="link" onClick={() => void open(at)}>{item ? nameOf(item) : file ? dataName(file) : `The form for ${form!.name}`}</button> : problem.path}
                                     {': '}{label} {problem.message.replaceAll('`', '')}
                                 </li>
                             );

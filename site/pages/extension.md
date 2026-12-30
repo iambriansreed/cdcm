@@ -35,6 +35,12 @@ Dates get a calendar, speakers get a list to pick from, and text looks the way i
 
 ![The schedule, with the entry for lunch open](../assets/shots/editor-schedule.webp)
 
+### Change many at once
+
+Press **Select** above a list to check several things, or all of them. Then you can change one box in all of them, replace a word, copy them, or remove them. The menu next to the search shows part of a list, such as the people without a picture.
+
+**Spreadsheet** downloads a list as a CSV file, for Excel, Numbers or Google Sheets. Upload it again and you see what's new and what's different before anything changes. The file is read in your browser and isn't sent anywhere.
+
 ### Send it
 
 You can change several things and send them together. If something's missing, the editor says what and where before it lets you.
@@ -53,6 +59,10 @@ If you made the repo yourself and it isn't online yet, the editor shows a **Put 
 
 A few things only work on GitHub's own pages, such as making an organization. There, the extension points at the next box or button, one at a time. It never presses anything for you.
 
+### Choose the boxes
+
+If it's your website, **Forms** at the side decides which boxes there are for a person, a talk or a setting, what goes in each, and which have to be filled in. A new box shows up on the website once the design uses it.
+
 ### Use your own domain
 
 Open **Web address** at the side of the editor. The extension does GitHub's part, and shows the records to copy to the registrar where you bought the domain.
@@ -65,4 +75,4 @@ To disconnect it, press **Sign out** in the editor. You can also remove CDCM fro
 
 ## For developers
 
-The forms come from the `edit` part of each layout, so a new kind of content gets its own form without changing the extension. The [content format](https://github.com/iambriansreed/cdcm/blob/main/docs/content-format.md) lists every kind of box. The code is [on GitHub](https://github.com/iambriansreed/cdcm/tree/main/packages/extension).
+The forms come from the `edit` part of each layout, so a new kind of content gets its own form without changing the extension. **Forms** in the editor changes that part for you. The [content format](https://github.com/iambriansreed/cdcm/blob/main/docs/content-format.md) lists every kind of box. The code is [on GitHub](https://github.com/iambriansreed/cdcm/tree/main/packages/extension).

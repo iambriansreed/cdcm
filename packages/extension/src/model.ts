@@ -1,6 +1,7 @@
 // The website being edited: what's on GitHub, with unsaved changes on top.
-import { folderUrl, itemUrl, parseSite, type Field, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
+import { folderUrl, itemUrl, parseSite, type Field, type Fields, type Item, type Problem, type Site } from '@iambriansreed/cdcm-core';
 import { GitHubError, type FileChange, type GitHub, type Repo, type Saved, type Snapshot } from './github.ts';
+import { readForm, writeForm } from './forms.ts';
 import { isBlank, isEqual, mergeValues, writeJson, writePage, type Values } from './write.ts';
 
 /** `base` is the version it was made from, to notice when somebody else changed it too */
@@ -31,6 +32,23 @@ export const labelOf = (name: string, field?: Field) => field?.label ?? humanize
 export const nameOf = (item: Item) =>
     [item.values.title, item.values.name].find((value) => typeof value === 'string' && value.trim()) as string ??
     humanize(item.id);
+
+export const few = (names: string[]) => (names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
+
+/** what decides the boxes for one kind of content, or for a file with settings */
+export type Form = {
+    path: string;
+    name: string;
+    isLayout: boolean;
+    fields: Fields;
+    /** how it is on GitHub */
+    before: Fields;
+    /** the folders or the data file that use it */
+    of: string[];
+    /** its items have a folder each, with room for files of their own */
+    inFolders: boolean;
+};
+const isForm = (path: string) => /^[^/]+\/layout\.html$|^_layouts\/[^/]+\.html$|\.edit\.yml$/.test(path);
 
 export const slugify = (text: string) =>
     text
@@ -267,6 +285,59 @@ export class Model {
         });
     }
 
+    // ---------- forms ----------
+
+    /** a design shared by several websites isn't one website's to change */
+    get canEditForms() {
+        const root = this.folder ? `${this.folder}/` : '';
+        return this.repo.canPublish && this.forms.every(({ path }) => (this.#files.get(path)?.path ?? root + path) === root + path);
+    }
+
+    get forms(): Form[] {
+        const text = (path: string) => this.changes.get(path)?.text ?? this.#original(path);
+        const layouts = new Map<string, string[]>();
+        for (const { name, layout } of this.site.types) layouts.set(layout, [...(layouts.get(layout) ?? []), name]);
+        const forms = [...layouts].map(([path, of]): Form => {
+            // what a layout has when it doesn't say
+            const other = this.site.types.find(({ layout }) => layout === path)!.fields;
+            const fields = readForm(text(path), true);
+            return {
+                path, of, isLayout: true, name: few(of.map(humanize)),
+                fields: fields ?? other, before: readForm(this.#original(path), true) ?? (fields ? {} : other),
+                inFolders: this.site.items.some((item) => of.includes(item.type) && isFolder(item)),
+            };
+        });
+        forms.sort((a, b) => Number(b.of.includes('pages')) - Number(a.of.includes('pages')) || a.name.localeCompare(b.name));
+        for (const file of this.site.data) {
+            const path = file.path.replace(/\.json$/, '.edit.yml');
+            const isSite = file.path === '_data/site.json';
+            const fields = readForm(text(path), false);
+            if (!isSite && !fields) continue;
+            forms.push({ path, of: [file.path], isLayout: false, name: isSite ? 'Site settings' : (file.field?.label ?? humanize(file.name)), fields: fields ?? {}, before: readForm(this.#original(path), false) ?? {}, inFolders: false });
+        }
+        return forms;
+    }
+
+    async editForm(path: string, fields: Fields) {
+        this.#set(path, { text: writeForm(this.#original(path), !path.endsWith('.yml'), fields) });
+        await this.#changed();
+    }
+
+    /** the names of what doesn't fit a box, now that it has changed */
+    misfitsOf(form: Form, name: string): string[] {
+        const root = (field: string | undefined) => field?.match(/^[^.[]+/)?.[0];
+        if (!form.isLayout) return this.problems.some(({ path, field }) => path === form.of[0] && (field ?? '').replace(/^[^.[]+(\[\d+\])?\.?/, '').split(/[.[]/)[0] === name) ? [form.name] : [];
+        const wrong = this.problems.filter(({ field }) => root(field) === name);
+        return this.site.items
+            .filter((item) => form.of.includes(item.type) && wrong.some(({ path }) => path === item.path || path.startsWith(`${item.path}/`)))
+            .map(nameOf);
+    }
+
+    codeOf(path: string) {
+        const { owner, name, branch } = this.repo;
+        return `https://github.com/${owner}/${name}/blob/${branch}/${this.#files.get(path)?.path ?? path}`;
+    }
+
     #filesOf(item: Item) {
         const all = [...new Set([...this.#files.keys(), ...this.changes.keys()])];
         return all.filter((path) => path === item.path || path.startsWith(`${item.path}/`));
@@ -411,6 +482,10 @@ export class Model {
         for (const [path, change] of this.changes) {
             const [folder, second] = path.split('/') as [string, string];
             if (folder === 'assets') continue;
+            if (isForm(path)) {
+                edits.set(path, { path, name: `The form for ${this.forms.find((form) => form.path === path)?.name ?? humanize(second)}`, what: 'Changed' });
+                continue;
+            }
             if (folder === '_data') {
                 edits.set(path, { path, name: humanize(second.replace(/\.json$/, '')), what: 'Changed' });
                 continue;

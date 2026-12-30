@@ -529,6 +529,53 @@ async function organization() {
     await context.close();
 }
 
+/** which boxes a form has */
+async function forms() {
+    const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
+    const before = github.files();
+    await page.goto('https://github.com/owner/site/tree/main/people');
+    await page.waitForTimeout(1000);
+    const editor = await newTab(context, () => pressButton(page));
+    const nav = editor.getByRole('navigation');
+    await nav.getByRole('button', { name: 'Forms' }).click();
+    await shot(editor, 'forms');
+    await editor.getByRole('button', { name: /^People/ }).last().click();
+    await editor.getByRole('heading', { name: 'The form for People' }).waitFor();
+    assert.equal(await editor.getByRole('button', { name: 'Remove Name', exact: true }).isDisabled(), true);
+    await editor.getByRole('button', { name: 'Add a box' }).click();
+    await editor.getByLabel("What's it called?").fill('T-shirt size');
+    await editor.getByRole('button', { name: 'Add', exact: true }).click();
+    await editor.getByLabel('What goes in it?').selectOption({ label: 'A choice' });
+    await editor.getByText('Fix this').waitFor();
+    for (const [i, size] of ['Small', 'Large'].entries()) {
+        await editor.getByRole('button', { name: 'Add a line' }).click();
+        await editor.getByLabel(`Choice ${i + 1}`, { exact: true }).fill(size);
+    }
+    await editor.getByText('Fix this').waitFor({ state: 'detached' });
+    await editor.getByLabel('Has to be filled in').check();
+    await editor.getByText(/don't fit this yet/).waitFor();
+    await editor.getByLabel('Has to be filled in').uncheck();
+    await editor.getByText(/don't fit this yet/).waitFor({ state: 'detached' });
+    await shot(editor, 'form');
+    await editor.getByRole('button', { name: 'Move T-shirt size up' }).click();
+    await editor.getByRole('button', { name: 'Remove Company' }).click();
+
+    // the form is different right away
+    await nav.getByRole('button', { name: /^People/ }).click();
+    await editor.getByRole('button', { name: /Anni Albers/ }).click();
+    await editor.getByLabel('T-shirt size').selectOption('Small');
+    assert.equal(await editor.getByLabel('Company').count(), 0);
+    await editor.getByRole('button', { name: 'Save 2 changes' }).click();
+    await editor.getByRole('button', { name: 'The form for People' }).waitFor();
+    await editor.getByRole('button', { name: 'Publish now' }).click();
+    await editor.getByRole('heading', { name: 'Publishing' }).waitFor();
+    const after = github.files();
+    assert.deepEqual(Object.keys(after).filter((name) => before[name] !== after[name]).sort(), ['_layouts/people.html', 'people/anni-albers/details.json']);
+    assert.match(after['_layouts/people.html'], /t_shirt_size: \{ type: select, label: T-shirt size, options: \[Small, Large\] \}/);
+    assert.deepEqual(errors.filter((text) => !/40[34]|frame-src|Manifest/.test(text)), []);
+    await context.close();
+}
+
 /** many things at once */
 async function bulk() {
     const { context, page, github, errors } = await start({ canPublish: true, signedIn: true });
@@ -633,7 +680,7 @@ async function looks() {
 
 (async () => {
     const only = process.env.ONLY;
-    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, bulk, looks]) if (!only || only === run.name) await run();
+    for (const run of [guest, visits, icon, owner, setup, make, organization, domain, bulk, forms, looks]) if (!only || only === run.name) await run();
     console.log(`Everything works. Pictures are in ${SHOTS}`);
 })().catch((error) => {
     console.error(error);

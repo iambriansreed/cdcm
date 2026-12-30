@@ -4,12 +4,11 @@ import type { Item } from '@iambriansreed/cdcm-core';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import { exportCsv, fitsCell, isMany, parseCsv, plan, readFile, type Plan } from './csv.ts';
 import { FieldInput } from './fields.tsx';
-import { humanize, labelOf, nameOf, type Model } from './model.ts';
+import { few, humanize, labelOf, nameOf, type Model } from './model.ts';
 import { replaceIn } from './sift.ts';
 import { isBlank, type Values } from './write.ts';
 
 const things = (count: number) => (count === 1 ? '1 thing' : `${count} things`);
-const few = (names: string[]) => (names.length > 4 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ').replace(/, ([^,]*)$/, ' and $1'));
 
 export function download(model: Model, type: string, items: Item[]) {
     const url = URL.createObjectURL(new Blob([exportCsv(model.site, type, items)], { type: 'text/csv;charset=utf-8' }));

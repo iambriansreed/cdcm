@@ -122,6 +122,14 @@ nav hr { width: 100%; border: 0; border-top: 1px solid var(--line); margin: .5re
 .picture img { max-width: 100%; height: 11rem; object-fit: contain; background: #fff; border-radius: 4px; }
 .picture .empty { color: var(--muted); }
 
+/* the forms themselves */
+.items .name small { display: block; color: var(--muted); font-size: .875rem; font-weight: 400; }
+.boxes { margin-top: 1.25rem; }
+.boxes .boxes { margin-top: .5rem; }
+.boxes .adding { margin: 1rem 0 0; border: 1px solid var(--line); }
+.help.after { margin-top: 2rem; }
+.code-name code { user-select: all; }
+
 /* the text editor */
 .richtext { border: 1px solid var(--edge); border-radius: var(--radius); }
 .richtext:focus-within { border-color: var(--ins); }
