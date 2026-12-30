@@ -1,0 +1,15 @@
+---
+edit:
+  title: { type: text, required: true }
+  date: { type: date, required: true }
+  author: { type: reference, to: people }
+  description: { type: textarea, max: 200, help: Shown in the list of posts }
+---
+<article>
+    <h1>{{ page.title }}</h1>
+    <p class="meta">
+        <time datetime="{{ page.date }}">{{ page.date | date: '%B %-d, %Y' }}</time>
+        {% if page.author %}by <a href="{{ page.author.url }}">{{ page.author.name }}</a>{% endif %}
+    </p>
+    {{ page.body }}
+</article>

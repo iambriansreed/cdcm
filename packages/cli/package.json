@@ -1,0 +1,17 @@
+{
+    "name": "@iambriansreed/cdcm-cli",
+    "version": "0.0.0",
+    "private": true,
+    "description": "Checks, previews and builds CDCM sites",
+    "type": "module",
+    "license": "ISC",
+    "engines": { "node": ">=22.12" },
+    "bin": { "cdcm": "bin/cdcm.js" },
+    "scripts": {
+        "build": "rm -rf dist && tsc && npm run bundle",
+        "bundle": "esbuild dist/cli.js --bundle --platform=node --target=node22 --format=esm --legal-comments=eof --banner:js=\"import { createRequire } from 'node:module'; const require = createRequire(import.meta.url);\" --outfile=../../action/cdcm.js",
+        "test": "npm run build && node --test \"test/*.test.js\""
+    },
+    "dependencies": { "@iambriansreed/cdcm-core": "0.0.0", "liquidjs": "^10.31.2", "marked": "^18.4.5" },
+    "devDependencies": { "@types/node": "^22.20.8", "esbuild": "^0.28.2", "typescript": "^7.1.2" }
+}

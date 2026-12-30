@@ -1,0 +1,19 @@
+---
+edit:
+  name: { type: text, required: true }
+  role: { type: text, help: Such as Organizer or Speaker }
+  website: url
+  photo: { type: image, file: photo, help: A square picture works best }
+  bio: { type: wysiwyg, file: bio.md }
+---
+<article>
+    <div class="person-header">
+        {% if page.photo %}<img class="photo" src="{{ page.photo }}" alt="" width="112" height="112" />{% endif %}
+        <div>
+            <h1>{{ page.name }}</h1>
+            {% if page.role %}<p class="meta">{{ page.role }}</p>{% endif %}
+        </div>
+    </div>
+    {{ page.bio }}
+    {% if page.website %}<p><a href="{{ page.website }}">{{ page.website }}</a></p>{% endif %}
+</article>

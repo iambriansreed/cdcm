@@ -1,5 +1,7 @@
 # Content format
 
+This is for developers: people who design a site, or build tools for one. Nobody needs it to edit a site, because the website template comes with everything described here already set up.
+
 A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and layouts say what it looks like and how to edit it.
 
 ## Folder structure
@@ -112,6 +114,35 @@ edit:
 | `to` | For `reference` |
 | `file` | The value is this file in the item's folder. For an image, leave off the extension to accept any type |
 | `fields` | For `list` and `group` |
+
+### Writing a layout
+
+Layouts are written in [Liquid](https://liquidjs.com), the language Jekyll and Jakyll use. Three things are available:
+
+| Name | What it holds |
+| --- | --- |
+| `page` | The item's values, plus its `url` and `id` |
+| `site` | The settings in `site.json`, a list for each content folder, such as `site.posts`, and the other data files, such as `site.data.menu` |
+| `content` | In the main layout, the finished content of the page |
+
+Values are ready to use. Markdown is already HTML, a picture is its address, and a reference is the item it points to, so `{{ page.author.name }}` works. Text is escaped for you. Lists are newest first when items have a `date`, and alphabetical when they don't.
+
+Pieces used in several layouts go in `_includes/`: `{% include post-link.html post=post %}`.
+
+Only layouts and `index.html` pages run Liquid. In content it's plain text, so somebody suggesting an edit can't run code in the build.
+
+## Addresses
+
+| File | Address |
+| --- | --- |
+| `pages/index.md` | `/` |
+| `pages/about.md` | `/about/` |
+| `posts/index.html` | `/posts/` |
+| `posts/hello-world.md` | `/posts/hello-world/` |
+| `people/brian-reed/` | `/people/brian-reed/` |
+| `404.html` | Shown when a page doesn't exist |
+
+In layouts and menus, start links with `/`. They still work when the site is published under a path, as in `name.github.io/my-website/`. In markdown, link to the file the way GitHub does, such as `../people/brian-reed/bio.md`.
 
 ## Items
 

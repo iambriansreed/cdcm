@@ -18,3 +18,12 @@ jobs:
                   node-version: '24'
             - run: npm ci
             - run: npm test
+
+            - name: Check that the built Action is up to date
+              run: git diff --exit-code --stat -- action
+
+            - name: Build the starter website with the Action
+              uses: ./
+              with:
+                  folder: template
+                  base-path: /my-website

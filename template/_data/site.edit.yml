@@ -1,0 +1,3 @@
+type: group
+fields:
+  footer: { type: text, label: Footer text }

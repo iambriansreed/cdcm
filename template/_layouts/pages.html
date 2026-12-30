@@ -1,0 +1,16 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+---
+<article>
+    <h1>{{ page.title }}</h1>
+    {{ page.body }}
+</article>
+
+{% if page.url == '/' and site.posts.size > 0 %}
+<section>
+    <h2>Latest posts</h2>
+    {% for post in site.posts limit: 3 %}{% include post-link.html post=post %}{% endfor %}
+</section>
+{% endif %}

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { run } from '../../packages/core/dist/cli.js';
+import { run } from '../../packages/cli/dist/cli.js';
 
 const here = import.meta.dirname;
 const site = path.join(here, '.tmp');

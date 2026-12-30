@@ -1,0 +1,4 @@
+type: list
+fields:
+  label: { type: text, required: true }
+  url: { type: url, required: true, help: "A page on this site, such as /about/, or a full web address" }

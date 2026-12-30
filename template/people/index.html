@@ -1,0 +1,16 @@
+---
+title: People
+description: The people behind this site.
+---
+<h1>People</h1>
+<ul class="people">
+    {% for person in site.people %}
+    <li>
+        {% if person.photo %}<img class="photo" src="{{ person.photo }}" alt="" width="72" height="72" />{% endif %}
+        <div>
+            <a href="{{ person.url }}">{{ person.name }}</a>
+            {% if person.role %}<p class="meta">{{ person.role }}</p>{% endif %}
+        </div>
+    </li>
+    {% endfor %}
+</ul>
