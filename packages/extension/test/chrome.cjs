@@ -69,8 +69,8 @@ const CODE_PAGE = `<!doctype html><title>Device Activation</title><body style="f
 
 // the parts of GitHub's own pages that the editor points at
 const PAGE = (title, body) => `<!doctype html><title>${title}</title><style>body { font-family: sans-serif; margin: 0 } main { width: 500px; margin: 100px auto } input:not([type=radio], [type=checkbox]) { width: 100%; height: 32px; box-sizing: border-box }</style><main><h1>${title}</h1>${body}</main>`;
-const ORGANIZATION_PAGE = PAGE('Set up your organization', `<form onsubmit="return false"><p><label for="a">Organization name *</label><input id="a" required></p>
-    <p><label for="b">Contact email *</label><input id="b" type="email" required></p>
+const ORGANIZATION_PAGE = PAGE('Set up your organization', `<form onsubmit="return false"><p><label for="organization_display_name">Organization name *</label><input id="organization_profile_name" name="organization[display_name]" required></p>
+    <p><label for="b">Contact email *</label><input id="b" name="organization[billing_email]" required></p>
     <p><label><input type="radio" name="terms_of_service_type"> My personal account</label></p><p><label><input type="radio" name="terms_of_service_type"> A business or institution</label></p>
     <p><label><input type="checkbox" name="agreed_to_terms"> I hereby accept the Terms of Service</label></p><button>Next</button></form>`);
 const ACCESS_PAGE = PAGE('CDCM', `<h2>Organization access</h2><form action="/orgs/acme/policies/applications/1/set_state" onsubmit="return false">acme <button>Grant</button></form><br>
@@ -474,7 +474,7 @@ async function organization() {
     await shot(editor, 'new-organization');
 
     const tab = await onGitHub(context, () => editor.getByRole('button', { name: 'Make it and put it online' }).click());
-    assert.equal(await tab.getByLabel('Organization name').inputValue(), 'dead-good-design');
+    assert.equal(await tab.locator('#organization_profile_name').inputValue(), 'dead-good-design');
     await points(tab, tab.getByLabel('Contact email'));
     await shot(tab, 'guide-email');
     await tab.getByLabel('Contact email').fill('brian@example.com');

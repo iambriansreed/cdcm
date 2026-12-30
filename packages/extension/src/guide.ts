@@ -18,11 +18,16 @@ const all = <T extends HTMLElement>(selector: string, parent: ParentNode = docum
 const isVisible = (element: HTMLElement) => element.checkVisibility({ visibilityProperty: true }) && element.getClientRects().length > 0;
 const button = (words: RegExp, parent?: ParentNode) =>
     all('button, input[type="submit"]', parent).find((element) => words.test((element.innerText || (element as HTMLInputElement).value || '').trim()) && isVisible(element));
-/** GitHub has more than one version of its forms. The words above a box stay the same */
-const box = (words: RegExp) =>
-    all<HTMLLabelElement>('label').find((label) => words.test(label.innerText.trim()) && label.control)?.control as HTMLInputElement | undefined;
+/** by its name, or else by the words above it. GitHub's own labels don't always lead to their box */
+const box = (name: string, words: RegExp) => {
+    const named = all(`input[name="${name}"]`).find(isVisible);
+    if (named) return named;
+    const label = all<HTMLLabelElement>('label').find((label) => words.test(label.innerText.trim()) && isVisible(label));
+    return label?.control ?? (label && all('input').find((input) => isVisible(input) && label.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING));
+};
 
 const isFilled = (element: HTMLElement) => (element as HTMLInputElement).value.trim() !== '' && (element as HTMLInputElement).validity.valid;
+const isEmail = (element: HTMLElement) => /^\S+@\S+\.\S+$/.test((element as HTMLInputElement).value.trim());
 const isChecked = (element: HTMLElement) => (element as HTMLInputElement).checked;
 const settings = (guide: Guide) => `/${guide.owner}/${guide.name}/settings/pages`;
 const formTo = (end: string) => all<HTMLFormElement>('form').find((form) => form.getAttribute('action')?.split('?')[0]!.endsWith(end));
@@ -33,15 +38,15 @@ const GUIDES: Record<Guide['kind'], { path: (guide: Guide) => string; steps: (gu
         steps: ({ owner }) => {
             const radios = () => all<HTMLInputElement>('input[type="radio"][name*="terms_of_service_type"]').filter(isVisible);
             return [
-                { find: () => box(/^organization name/i), say: 'Type a name for the organization.', isDone: isFilled, fill: owner },
-                { find: () => box(/^contact email/i), say: 'Type your email address. GitHub writes to it about this organization.', isDone: isFilled },
+                { find: () => box('organization[display_name]', /^organization name/i), say: 'Type a name for the organization.', isDone: isFilled, fill: owner },
+                { find: () => box('organization[billing_email]', /^contact email/i), say: 'Type your email address. GitHub writes to it about this organization.', isDone: isEmail },
                 {
                     find: () => radios().find(isChecked) ?? radios()[0],
                     say: 'Choose who it belongs to. For most people that\'s "My personal account".',
                     isDone: isChecked,
                 },
                 {
-                    find: () => all('input[type="checkbox"][name*="agreed_to_terms"]').find(isVisible) ?? box(/accept the terms/i),
+                    find: () => box('agreed_to_terms', /accept the terms/i),
                     say: "Read GitHub's terms, and check this box if you agree.",
                     isDone: isChecked,
                 },

@@ -31,10 +31,17 @@ async function step(words, action) {
 
 (async () => {
     assert.ok(TOKEN, 'TEST_ACCOUNT_TOKEN is missing');
-    const login = DRY ? 'brian' : (await (await api('/user')).json()).login;
+    const user = DRY ? undefined : await api('/user');
+    const login = DRY ? 'brian' : (await user.json()).login;
     assert.ok(login, "GitHub doesn't accept the token");
     // it removes a repo at the end, so it stays away from the account with the real ones
     assert.notEqual(login.toLowerCase(), (process.env.GITHUB_REPOSITORY_OWNER ?? 'iambriansreed').toLowerCase(), 'Use an account that is only for tests');
+    if (!DRY) {
+        // with more than people give the extension, it would pass where they get stuck
+        const scopes = (user.headers.get('x-oauth-scopes') ?? '').split(', ').sort();
+        console.log(`The account is ${login}. Its token allows ${scopes.join(' and ') || 'nothing'}`);
+        assert.deepEqual(scopes, ['delete_repo', 'public_repo'], 'The token needs public_repo and delete_repo, and nothing else');
+    }
     const repo = `${login}/${name}`;
     const context = await chromium.launchPersistentContext('', {
         channel: 'chromium',
