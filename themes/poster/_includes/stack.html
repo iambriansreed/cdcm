@@ -1,0 +1,3 @@
+{%- comment -%} One word to a line, each as big as the width allows {%- endcomment -%}
+{%- assign words = include.text | split: ' ' -%}
+<span class="stack" style="--words: {{ words.size }}">{%- for word in words -%}<span class="line" style="--w: {% include width.html word=word %}">{{ word }} </span>{%- endfor -%}</span>

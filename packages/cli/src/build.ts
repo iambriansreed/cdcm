@@ -11,7 +11,7 @@ import {
     Problem,
     Site,
 } from '@iambriansreed/cdcm-core';
-import { fromDirectory } from '@iambriansreed/cdcm-core/node';
+import { fromDirectory, withTheme } from '@iambriansreed/cdcm-core/node';
 import { addBase, createLinkResolver, folderUrl, HOME, isFolderItem, itemUrl } from './urls.js';
 
 const MAIN_LAYOUT = '_layouts/index.html';
@@ -42,8 +42,8 @@ export type Build = { site: Site; problems: Problem[]; outputs: Map<string, Outp
 
 type Page = Record<string, unknown> & { url: string; id: string };
 
-export async function buildSite(root: string, base = ''): Promise<Build> {
-    const source = await fromDirectory(root);
+export async function buildSite(root: string, base = '', theme?: string): Promise<Build> {
+    const source = await (theme ? withTheme(root, theme) : fromDirectory(root));
     const site = await parseSite(source);
     const problems = [...site.problems];
     const outputs = new Map<string, Output>();
@@ -59,8 +59,8 @@ export async function buildSite(root: string, base = ''): Promise<Build> {
     if (failed()) return result();
 
     const engine = new Liquid({
-        root: path.join(root, '_includes'),
-        partials: path.join(root, '_includes'),
+        root: path.join(theme ?? root, '_includes'),
+        partials: path.join(theme ?? root, '_includes'),
         jekyllInclude: true,
         outputEscape: escapeHtml,
         // dates are days, not moments, so they must not shift with the computer's time zone
@@ -131,7 +131,7 @@ export async function buildSite(root: string, base = ''): Promise<Build> {
 
             const encoded = url.split('/').map(safeEncode).join('/');
             urls.set(file, encoded);
-            place(decodeURIComponent(encoded).slice(1), { copy: path.join(root, file) }, file);
+            place(decodeURIComponent(encoded).slice(1), { copy: source.locate(file) }, file);
         }
         return urls;
     }

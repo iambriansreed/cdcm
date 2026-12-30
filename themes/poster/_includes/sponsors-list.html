@@ -1,0 +1,18 @@
+{% assign levels = 'Gold,Silver,Bronze' | split: ',' %}
+{% for level in levels %}
+{% assign count = 0 %}
+{% for sponsor in site.sponsors %}{% if sponsor.level == level %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
+{% if count > 0 %}
+<div class="level level-{{ level | downcase }}">
+    <h3>{{ level }}</h3>
+    <ul>
+        {% for sponsor in site.sponsors %}{% if sponsor.level == level %}
+        <li class="sheet p{{ forloop.index | times: 7 | plus: 2 | modulo: 12 | plus: 1 }}">
+            {% include logo.html sponsor=sponsor %}
+            <a class="cover" href="{{ sponsor.url }}">{{ sponsor.name }}</a>
+        </li>
+        {% endif %}{% endfor %}
+    </ul>
+</div>
+{% endif %}
+{% endfor %}

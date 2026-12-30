@@ -61,5 +61,9 @@ export function addBase(html: string, base: string): string {
             /(\ssrcset\s*=\s*)(["'])(.*?)\2/gis,
             (_, before, quote, value) =>
                 `${before}${quote}${value.replace(/(^|,\s*)\/(?!\/)/g, `$1${base}/`)}${quote}`
-        );
+        )
+        .replace(/(<[^<>]*?\sstyle\s*=\s*)(["'])(.*?)\2/gis, (_, before, quote, value) => {
+            const style = value.replace(/(url\(\s*["']?)\/(?!\/)/gi, `$1${base}/`);
+            return `${before}${quote}${style}${quote}`;
+        });
 }

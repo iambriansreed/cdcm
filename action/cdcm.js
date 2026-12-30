@@ -13020,7 +13020,23 @@ async function fromDirectory(root) {
     }
   }
   await walk("");
-  return { paths, read: (file) => fs.readFile(path.join(root, file), "utf-8") };
+  const locate = (file) => path.join(root, file);
+  return { paths, locate, read: (file) => fs.readFile(locate(file), "utf-8") };
+}
+async function withTheme(root, theme) {
+  const [site, design] = await Promise.all([fromDirectory(root), fromDirectory(theme)]);
+  const isTheme = (file) => /^(_layouts|_includes|assets)\//.test(file);
+  const themed = new Set(design.paths.filter(isTheme));
+  const locate = (file) => (themed.has(file) ? design : site).locate(file);
+  return {
+    // a site's own layouts would be a mix of two designs, but its images are still needed
+    paths: [
+      ...site.paths.filter((file) => !/^_(layouts|includes)\//.test(file) && !themed.has(file)),
+      ...themed
+    ],
+    locate,
+    read: (file) => fs.readFile(locate(file), "utf-8")
+  };
 }
 
 // dist/build.js
@@ -15225,7 +15241,10 @@ function createLinkResolver(items, files) {
 function addBase(html, base) {
   if (!base)
     return html;
-  return html.replace(/(<[^<>]*?\s(?:href|src|action|poster|data-src)\s*=\s*)(["'])\/(?!\/)/gi, (_, before, quote) => `${before}${quote}${base}/`).replace(/(\ssrcset\s*=\s*)(["'])(.*?)\2/gis, (_, before, quote, value) => `${before}${quote}${value.replace(/(^|,\s*)\/(?!\/)/g, `$1${base}/`)}${quote}`);
+  return html.replace(/(<[^<>]*?\s(?:href|src|action|poster|data-src)\s*=\s*)(["'])\/(?!\/)/gi, (_, before, quote) => `${before}${quote}${base}/`).replace(/(\ssrcset\s*=\s*)(["'])(.*?)\2/gis, (_, before, quote, value) => `${before}${quote}${value.replace(/(^|,\s*)\/(?!\/)/g, `$1${base}/`)}${quote}`).replace(/(<[^<>]*?\sstyle\s*=\s*)(["'])(.*?)\2/gis, (_, before, quote, value) => {
+    const style = value.replace(/(url\(\s*["']?)\/(?!\/)/gi, `$1${base}/`);
+    return `${before}${quote}${style}${quote}`;
+  });
 }
 
 // dist/build.js
@@ -15242,8 +15261,8 @@ var Html = class {
   }
 };
 var escapeHtml = (value) => value instanceof Html ? value.toString() : String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&#34;", "'": "&#39;" })[char]);
-async function buildSite(root, base = "") {
-  const source = await fromDirectory(root);
+async function buildSite(root, base = "", theme) {
+  const source = await (theme ? withTheme(root, theme) : fromDirectory(root));
   const site = await parseSite(source);
   const problems = [...site.problems];
   const outputs = /* @__PURE__ */ new Map();
@@ -15254,8 +15273,8 @@ async function buildSite(root, base = "") {
   if (failed())
     return result();
   const engine = new import_liquidjs.Liquid({
-    root: path3.join(root, "_includes"),
-    partials: path3.join(root, "_includes"),
+    root: path3.join(theme ?? root, "_includes"),
+    partials: path3.join(theme ?? root, "_includes"),
     jekyllInclude: true,
     outputEscape: escapeHtml,
     // dates are days, not moments, so they must not shift with the computer's time zone
@@ -15318,7 +15337,7 @@ async function buildSite(root, base = "") {
         continue;
       const encoded = url.split("/").map(safeEncode).join("/");
       urls.set(file, encoded);
-      place(decodeURIComponent(encoded).slice(1), { copy: path3.join(root, file) }, file);
+      place(decodeURIComponent(encoded).slice(1), { copy: source.locate(file) }, file);
     }
     return urls;
   }
@@ -15493,8 +15512,8 @@ var TYPES = {
 };
 var RELOAD = `<script>new EventSource('/__cdcm').onmessage = () => location.reload()</script>`;
 var escape = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;");
-async function dev(root, port, report2) {
-  let build2 = await buildSite(root);
+async function dev(root, port, theme, report2) {
+  let build2 = await buildSite(root, "", theme);
   report2(build2);
   const browsers = /* @__PURE__ */ new Set();
   const server = http.createServer((request, response) => {
@@ -15537,13 +15556,13 @@ async function dev(root, port, report2) {
     });
   });
   let timer;
-  const watcher = fs4.watch(root, { recursive: true }, (_, name) => {
+  const onChange = (_, name) => {
     if (name && /^(\.git|node_modules|_site)([\\/]|$)/.test(name))
       return;
     clearTimeout(timer);
     timer = setTimeout(async () => {
       try {
-        build2 = await buildSite(root);
+        build2 = await buildSite(root, "", theme);
       } catch (error) {
         return console.error(error.message);
       }
@@ -15551,11 +15570,12 @@ async function dev(root, port, report2) {
       for (const browser of browsers)
         browser.write("data: reload\n\n");
     }, 100);
-  });
+  };
+  const watchers = [root, ...theme ? [theme] : []].map((folder) => fs4.watch(folder, { recursive: true }, onChange));
   await new Promise((resolve, reject) => {
     server.once("error", reject).listen(port, "localhost", resolve);
   });
-  server.on("close", () => watcher.close());
+  server.on("close", () => watchers.forEach((watcher) => watcher.close()));
   return server;
 }
 
@@ -15567,6 +15587,7 @@ var USAGE = `Usage:
   cdcm parse [folder]   print the content as JSON
 
 Options:
+  --theme <folder>      use the design in this folder instead of the site's own
   --out <folder>        build: where to put the site
   --base <path>         build: the path the site is published under, such as /my-website
   --port <number>       dev: the port to use (4000)`;
@@ -15590,13 +15611,13 @@ function report(site, problems) {
   return errors;
 }
 var cleanBase = (base) => base.replace(/^\/*|\/*$/g, "").replace(/^(?=.)/, "/");
-async function build(root, out, base) {
+async function build(root, out, base, theme) {
   const relative = path5.relative(out, root);
   if (!relative || !relative.startsWith("..")) {
     console.error("--out must be a folder of its own, not one that holds the site");
     return 2;
   }
-  const { site, problems, outputs } = await buildSite(root, base);
+  const { site, problems, outputs } = await buildSite(root, base, theme);
   if (report(site, problems))
     return 1;
   if (out === path5.join(root, "_site"))
@@ -15616,6 +15637,7 @@ async function run(args) {
       args,
       allowPositionals: true,
       options: {
+        theme: { type: "string" },
         out: { type: "string" },
         base: { type: "string", default: "" },
         port: { type: "string", default: "4000" }
@@ -15630,18 +15652,19 @@ ${USAGE}`);
   const { positionals, values } = parsed;
   const command = positionals[0];
   const root = path5.resolve(positionals[1] ?? ".");
+  const theme = values.theme ? path5.resolve(values.theme) : void 0;
   switch (command) {
     case "parse":
       console.log(JSON.stringify(await parseSite(await fromDirectory(root)), null, 2));
       return 0;
     case "check": {
-      const { site, problems } = await buildSite(root);
+      const { site, problems } = await buildSite(root, "", theme);
       return report(site, problems) ? 1 : 0;
     }
     case "build":
-      return build(root, path5.resolve(values.out ?? path5.join(root, "_site")), cleanBase(values.base));
+      return build(root, path5.resolve(values.out ?? path5.join(root, "_site")), cleanBase(values.base), theme);
     case "dev": {
-      const server = await dev(root, Number(values.port), ({ site, problems }) => report(site, problems));
+      const server = await dev(root, Number(values.port), theme, ({ site, problems }) => report(site, problems));
       console.log(`Preview: http://localhost:${values.port}  (stop with Ctrl+C)`);
       return new Promise((resolve) => server.on("close", () => resolve(0)));
     }

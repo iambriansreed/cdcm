@@ -1,0 +1,44 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+  show:
+    type: select
+    multiple: true
+    label: Also show on this page
+    options: [Speakers, Schedule, Sponsors]
+---
+{% if page.url == '/' %}
+<div class="sheet hero">
+    {% include lead-art.html class='hero-art' %}
+    <div class="hero-facts">
+        <p class="hero-when">{% if site.dates %}<span>{{ site.dates }}</span>{% endif %}{% if site.place %} <span>{{ site.place }}</span>{% endif %}</p>
+        <div class="hero-text">{{ page.body }}</div>
+        {% if site.tickets %}<p><a class="button" href="{{ site.tickets }}">Get tickets</a></p>{% endif %}
+    </div>
+    <h1>{% include stack.html text=page.title %}</h1>
+</div>
+{% else %}
+<article>
+    <div class="sheet cover-page">
+        <span class="art art-letter" aria-hidden="true">{{ page.title | slice: 0 }}</span>
+        <h1>{% include fit.html text=page.title %}</h1>
+    </div>
+    {% if page.body %}<div class="text columns">{{ page.body }}</div>{% endif %}
+</article>
+{% endif %}
+
+{% for section in page.show %}
+<section class="show show-{{ section | downcase }}">
+    {% if page.title != section %}{% case section %}
+    {% when 'Speakers' %}{% include band.html tag='h2' text=section class='p10' %}
+    {% when 'Schedule' %}{% include band.html tag='h2' text=section class='p8' %}
+    {% when 'Sponsors' %}{% include band.html tag='h2' text=section class='p5' %}
+    {% endcase %}{% endif %}
+    {% case section %}
+    {% when 'Speakers' %}{% include people-list.html role='Speaker' %}
+    {% when 'Schedule' %}{% include schedule.html %}
+    {% when 'Sponsors' %}{% include sponsors-list.html %}
+    {% endcase %}
+</section>
+{% endfor %}

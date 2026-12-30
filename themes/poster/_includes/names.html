@@ -1,0 +1,1 @@
+{%- for speaker in include.people -%}{%- if include.link -%}<a href="{{ speaker.url }}">{{ speaker.name }}</a>{%- else -%}{{ speaker.name }}{%- endif -%}{%- unless forloop.last -%}{%- if forloop.rindex == 2 %} and {% else %}, {% endif -%}{%- endunless -%}{%- endfor -%}

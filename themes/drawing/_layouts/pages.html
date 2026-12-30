@@ -1,0 +1,29 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+  show:
+    type: select
+    multiple: true
+    label: Also show on this page
+    options: [Speakers, Schedule, Sponsors]
+---
+{% if page.url == '/' %}
+{% include hero.html %}
+{% else %}
+<article>
+    <h1>{{ page.title }}</h1>
+    <div class="prose">{{ page.body }}</div>
+</article>
+{% endif %}
+
+{% for section in page.show %}
+<section>
+    {% if page.title != section %}<h2 class="drawing-title">{{ section }}</h2>{% endif %}
+    {% case section %}
+    {% when 'Speakers' %}{% include lifespans.html role='Speaker' %}
+    {% when 'Schedule' %}{% include schedule.html %}
+    {% when 'Sponsors' %}{% include sponsors-list.html %}
+    {% endcase %}
+</section>
+{% endfor %}

@@ -1,0 +1,31 @@
+{% assign slots = site.data.schedule | sort: 'start' %}
+{% assign day = '' %}
+{% for slot in slots %}
+{% assign slot_day = slot.start | date: '%A, %B %-d' %}
+{% if slot_day != day %}
+{% unless forloop.first %}</ol></div>{% endunless %}
+<div class="day-cloth">
+{% include warp.html %}
+<h3 class="day">{{ slot_day }}</h3>
+<ol class="picks">
+{% assign last_end = nil %}
+{% endif %}
+{% capture mins %}{% include minutes.html slot=slot %}{% endcapture %}
+{% assign bare = false %}{% if last_end and slot.start > last_end %}{% assign bare = true %}{% endif %}
+    <li class="{% include room.html room=slot.room %}{% if bare %} after-bare{% endif %}" style="--m: {{ mins }}">
+        <p class="time"><time datetime="{{ slot.start }}">{{ slot.start | date: '%-I:%M %p' }}</time>{% if slot.end %} to {{ slot.end | date: '%-I:%M %p' }}{% endif %}</p>
+        <div class="what">
+            {% if slot.talk %}
+            <p class="title"><a href="{{ slot.talk.url }}">{{ slot.talk.title }}</a></p>
+            <p>{% for speaker in slot.talk.speakers %}{{ speaker.name }}{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+            {% else %}
+            <p class="title">{{ slot.title }}</p>
+            {% endif %}
+            {% if slot.room %}<p class="room">{{ slot.room }}</p>{% endif %}
+        </div>
+        <div class="weft {% include weave.html slot=slot %}" aria-hidden="true">{% include crossing.html slot=slot %}</div>
+    </li>
+{% if last_end == nil or slot.end > last_end %}{% assign last_end = slot.end %}{% endif %}
+{% if forloop.last %}</ol></div>{% endif %}
+{% assign day = slot_day %}
+{% endfor %}

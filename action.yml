@@ -6,6 +6,9 @@ inputs:
     folder:
         description: The folder that holds the website
         default: '.'
+    theme:
+        description: A folder with the design to use, if it isn't the website's own. Relative to the website's folder
+        default: ''
     output:
         description: Where to put the built website. Defaults to _site in that folder
         default: ''

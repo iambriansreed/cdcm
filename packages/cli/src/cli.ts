@@ -13,6 +13,7 @@ const USAGE = `Usage:
   cdcm parse [folder]   print the content as JSON
 
 Options:
+  --theme <folder>      use the design in this folder instead of the site's own
   --out <folder>        build: where to put the site
   --base <path>         build: the path the site is published under, such as /my-website
   --port <number>       dev: the port to use (4000)`;
@@ -48,14 +49,14 @@ function report(site: Site, problems: Problem[]): number {
 /** `my-website/` and `/my-website` both mean /my-website, and `/` means none */
 const cleanBase = (base: string) => base.replace(/^\/*|\/*$/g, '').replace(/^(?=.)/, '/');
 
-async function build(root: string, out: string, base: string) {
+async function build(root: string, out: string, base: string, theme?: string) {
     const relative = path.relative(out, root);
     if (!relative || !relative.startsWith('..')) {
         console.error('--out must be a folder of its own, not one that holds the site');
         return 2;
     }
 
-    const { site, problems, outputs } = await buildSite(root, base);
+    const { site, problems, outputs } = await buildSite(root, base, theme);
     if (report(site, problems)) return 1;
 
     // only clear what this command made: anything else might be somebody's work
@@ -77,6 +78,7 @@ export async function run(args: string[]): Promise<number> {
             args,
             allowPositionals: true,
             options: {
+                theme: { type: 'string' },
                 out: { type: 'string' },
                 base: { type: 'string', default: '' },
                 port: { type: 'string', default: '4000' },
@@ -90,6 +92,7 @@ export async function run(args: string[]): Promise<number> {
     const { positionals, values } = parsed;
     const command = positionals[0];
     const root = path.resolve(positionals[1] ?? '.');
+    const theme = values.theme ? path.resolve(values.theme) : undefined;
 
     switch (command) {
         case 'parse':
@@ -98,15 +101,15 @@ export async function run(args: string[]): Promise<number> {
 
         case 'check': {
             // building finds broken layouts too
-            const { site, problems } = await buildSite(root);
+            const { site, problems } = await buildSite(root, '', theme);
             return report(site, problems) ? 1 : 0;
         }
 
         case 'build':
-            return build(root, path.resolve(values.out ?? path.join(root, '_site')), cleanBase(values.base));
+            return build(root, path.resolve(values.out ?? path.join(root, '_site')), cleanBase(values.base), theme);
 
         case 'dev': {
-            const server = await dev(root, Number(values.port), ({ site, problems }) =>
+            const server = await dev(root, Number(values.port), theme, ({ site, problems }) =>
                 report(site, problems)
             );
             console.log(`Preview: http://localhost:${values.port}  (stop with Ctrl+C)`);

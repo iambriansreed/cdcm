@@ -1,0 +1,33 @@
+{% comment %}Speakers in order of birth, each lifespan drawn to one scale of years. Anyone whose years can't be read as "1868 to 1928" keeps a row, with the years as text.{% endcomment %}
+{% assign first = 9999 %}{% assign last = 0 %}
+{% for person in site.people %}{% if person.role contains include.role and person.years %}
+{% assign span = person.years | replace: '–', ' to ' | split: ' to ' %}
+{% assign born = span[0] | plus: 0 %}{% assign died = span[1] | plus: 0 %}
+{% if born > 999 and died > born %}
+{% if born < first %}{% assign first = born %}{% endif %}
+{% if died > last %}{% assign last = died %}{% endif %}
+{% endif %}{% endif %}{% endfor %}
+{% assign first = first | divided_by: 20 | floor | times: 20 %}
+{% assign last = last | divided_by: 20 | ceil | times: 20 %}
+{% assign range = last | minus: first %}
+{% assign people = site.people | sort: 'years' %}
+<ul class="lifespans" style="--range: {% if range > 0 %}{{ range }}{% else %}100{% endif %}">
+    {% if range > 0 %}
+    <li class="years" aria-hidden="true"><span>{% for year in (first..last) %}{% assign odd = year | modulo: 20 %}{% if odd == 0 %}<i style="--at: {{ year | minus: first }}">{{ year }}</i>{% endif %}{% endfor %}</span></li>
+    {% endif %}
+    {% for person in people %}{% if person.role contains include.role %}
+    {% assign span = person.years | replace: '–', ' to ' | split: ' to ' %}
+    {% assign born = span[0] | plus: 0 %}{% assign died = span[1] | plus: 0 %}
+    <li>
+        <a href="{{ person.url }}">
+            {% include elevation.html photo=person.photo %}
+            <span class="who"><b>{{ person.name }}</b>{% if person.job %}<span>{{ person.job }}</span>{% endif %}</span>
+        </a>
+        <p class="scale">
+            {% if born > 999 and died > born %}
+            <span class="life" style="--from: {{ born | minus: first }}; --to: {{ died | minus: first }}"><span>{{ born }}</span><span class="hidden"> to </span><span>{{ died }}</span></span>
+            {% else %}{{ person.years }}{% endif %}
+        </p>
+    </li>
+    {% endif %}{% endfor %}
+</ul>

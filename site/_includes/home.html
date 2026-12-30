@@ -1,0 +1,76 @@
+<div class="hero">
+    {% if page.before %}<p class="line del"><span class="wrap"><del>{{ page.before }}</del></span></p>{% endif %}
+    <h1 class="line ins"><span class="wrap">{{ page.title }}</span></h1>
+</div>
+
+<div class="wrap intro">
+    <div class="lead">{{ page.body }}</div>
+    <p class="actions">
+        <a class="button" href="/start/">Make a website</a>
+        <a class="button quiet" href="{{ site.demo }}">See the demo</a>
+    </p>
+</div>
+
+<section class="wrap" aria-labelledby="designs">
+    <h2 id="designs">The words and the design never touch</h2>
+    <div class="split">
+        <div>
+            <p>This is the file behind one page of the demo, slightly shortened. The demo is a conference with speakers who are no longer with us.</p>
+            <p>Three designers worked from the same files. None of them changed a word, and somebody fixing a typo never sees their code.</p>
+        </div>
+        <figure class="file">
+            <figcaption>talks/start-with-the-thread.md</figcaption>
+<pre><code><b>title:</b> Start with the thread
+<b>speakers:</b> [anni-albers]
+<b>kind:</b> Workshop
+<b>summary:</b> Two hours at a small loom.
+         No experience needed.
+
+You'll set up a small loom, weave a sample
+and take it home. Along the way we'll talk
+about letting a material tell you what it
+can do.</code></pre>
+        </figure>
+    </div>
+    <ul class="shots">
+        {% assign themes = 'poster,drawing,loom' | split: ',' %}
+        {% for theme in themes %}
+        <li>
+            <a href="{{ site.demo }}/{{ theme }}/talks/start-with-the-thread/">
+                <img src="/assets/shots/{{ theme }}-talk.webp" width="960" height="675" loading="lazy" alt="The talk page in the {{ theme }} design" />
+                <span>{{ theme | capitalize }}</span>
+            </a>
+        </li>
+        {% endfor %}
+    </ul>
+</section>
+
+<section class="wrap" aria-labelledby="how">
+    <h2 id="how">How a change gets published</h2>
+    <ol class="steps">
+        {% for step in site.data.steps %}
+        <li>
+            <h3>{{ step.title }}</h3>
+            <p>{{ step.text }}</p>
+        </li>
+        {% endfor %}
+    </ol>
+</section>
+
+<section class="wrap" aria-labelledby="story">
+    <h2 id="story">It started with a conference</h2>
+    <div class="split">
+        <p class="figure"><del>3</del> <ins>35</ins></p>
+        <div>
+            <p>In 2016, two or three organizers updated the Revolution Conference website by hand. Speakers and sponsors sent in corrections and waited for somebody to find a free moment.</p>
+            <p>The next year the content moved to GitHub, and 35 people edited it: organizers, volunteers and the speakers themselves.</p>
+            <p><a href="https://github.com/iambriansreed/community-driven-content-management">Read the original write-up</a></p>
+        </div>
+    </div>
+</section>
+
+<section class="wrap last" aria-labelledby="start">
+    <h2 id="start">Yours can be up in a few minutes</h2>
+    <p>Copy the template, turn on GitHub Pages and start editing. A public repo costs nothing to host.</p>
+    <p class="actions"><a class="button" href="/start/">Make a website</a></p>
+</section>

@@ -1,0 +1,10 @@
+{%- comment -%} How long a session is, in minutes {%- endcomment -%}
+{%- assign hour = include.slot.start | date: '%-H' | times: 60 -%}
+{%- assign from = include.slot.start | date: '%-M' | plus: hour -%}
+{%- assign mins = 45 -%}
+{%- if include.slot.end -%}
+{%- assign hour = include.slot.end | date: '%-H' | times: 60 -%}
+{%- assign mins = include.slot.end | date: '%-M' | plus: hour | minus: from -%}
+{%- if mins < 0 -%}{%- assign mins = mins | plus: 1440 -%}{%- endif -%}
+{%- endif -%}
+{{ mins }}

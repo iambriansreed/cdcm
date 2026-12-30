@@ -1,0 +1,12 @@
+{% assign title = page.title | default: 'People' %}
+{% include band.html tag='h1' text=title %}
+{% assign roles = 'Speaker,Organizer,Volunteer' | split: ',' %}
+{% for role in roles %}
+{% assign count = 0 %}
+{% for person in site.people %}{% if person.role contains role %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
+{% if count > 0 %}
+{% assign heading = role | append: 's' %}
+<h2 class="{% if heading == title %}hidden{% else %}strip{% endif %}">{{ heading }}</h2>
+{% include people-list.html role=role %}
+{% endif %}
+{% endfor %}

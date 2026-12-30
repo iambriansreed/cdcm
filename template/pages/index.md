@@ -1,6 +1,6 @@
 ---
-title: Example Conf 2027
+title: Permanent Collection
 show: [Speakers, Schedule, Sponsors]
 ---
 
-Two days of talks about building software together, for people who write code and people who work with them.
+Two days with ten designers who are gone and whose work isn't. They're all still talking about chairs.

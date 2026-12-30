@@ -1,0 +1,8 @@
+<li>
+    <div class="stripes" aria-hidden="true">{% for speaker in include.talk.speakers %}<i class="{% include yarn.html person=speaker %}">{% if speaker.photo %}<b class="{% include art-kind.html src=speaker.photo %}" style="--art: url({{ speaker.photo }})"></b>{% endif %}</i>{% endfor %}</div>
+    <div class="talk-text">
+        <h3><a href="{{ include.talk.url }}">{{ include.talk.title }}</a></h3>
+        <p class="by">{{ include.talk.kind }} by {% for speaker in include.talk.speakers %}{{ speaker.name }}{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+        <p>{{ include.talk.summary }}</p>
+    </div>
+</li>

@@ -1,0 +1,5 @@
+{%- if include.sponsor.logo contains '.svg' -%}
+<span class="logo" style="--art: url({{ include.sponsor.logo }})"></span>
+{%- elsif include.sponsor.logo -%}
+<img class="logo logo-photo" src="{{ include.sponsor.logo }}" alt="" loading="lazy" />
+{%- endif -%}

@@ -26,8 +26,13 @@ const RELOAD = `<script>new EventSource('/__cdcm').onmessage = () => location.re
 const escape = (text: string) => text.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 
 /** serve the site from memory, rebuilding when a file changes */
-export async function dev(root: string, port: number, report: (build: Build) => void) {
-    let build = await buildSite(root);
+export async function dev(
+    root: string,
+    port: number,
+    theme: string | undefined,
+    report: (build: Build) => void
+) {
+    let build = await buildSite(root, '', theme);
     report(build);
     const browsers = new Set<http.ServerResponse>();
 
@@ -77,12 +82,12 @@ export async function dev(root: string, port: number, report: (build: Build) => 
     });
 
     let timer: NodeJS.Timeout | undefined;
-    const watcher = fs.watch(root, { recursive: true }, (_, name) => {
+    const onChange = (_: string, name: string | null) => {
         if (name && /^(\.git|node_modules|_site)([\\/]|$)/.test(name)) return;
         clearTimeout(timer);
         timer = setTimeout(async () => {
             try {
-                build = await buildSite(root);
+                build = await buildSite(root, '', theme);
             } catch (error) {
                 // a file can vanish half way through a save: the next change tries again
                 return console.error((error as Error).message);
@@ -90,12 +95,15 @@ export async function dev(root: string, port: number, report: (build: Build) => 
             report(build);
             for (const browser of browsers) browser.write('data: reload\n\n');
         }, 100);
-    });
+    };
+    const watchers = [root, ...(theme ? [theme] : [])].map((folder) =>
+        fs.watch(folder, { recursive: true }, onChange)
+    );
 
     // only this computer can reach it
     await new Promise<void>((resolve, reject) => {
         server.once('error', reject).listen(port, 'localhost', resolve);
     });
-    server.on('close', () => watcher.close());
+    server.on('close', () => watchers.forEach((watcher) => watcher.close()));
     return server;
 }

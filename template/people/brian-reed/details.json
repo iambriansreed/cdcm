@@ -1,6 +1,8 @@
 {
     "name": "Brian Reed",
-    "role": ["Speaker", "Organizer"],
+    "role": [
+        "Organizer"
+    ],
     "job": "Developer",
     "website": "https://github.com/iambriansreed"
 }

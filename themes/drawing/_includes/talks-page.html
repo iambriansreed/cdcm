@@ -1,0 +1,5 @@
+<h1>{{ page.title }}</h1>
+<div class="talks-head" aria-hidden="true"><span></span><span>Title</span><span>By</span><span>Kind</span><span>When and where</span></div>
+<ul class="talks">
+    {% for talk in site.talks %}{% include talk.html talk=talk %}{% endfor %}
+</ul>

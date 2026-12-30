@@ -1,1 +1,1 @@
-Brian is the example person on this website. Change these details to your own, then add your speakers, organizers and volunteers.
+Brian started CDCM, the tool behind this website, after running a conference website that 35 people helped edit.

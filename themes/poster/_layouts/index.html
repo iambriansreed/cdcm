@@ -1,0 +1,39 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+---
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>{% if page.url == '/' %}{{ site.title }}{% else %}{{ page.title | default: page.name }} | {{ site.title }}{% endif %}</title>
+        <meta name="description" content="{{ page.description | default: page.summary | default: site.description }}" />
+        <link rel="icon" href="/assets/icon.svg" type="image/svg+xml" />
+        <link rel="stylesheet" href="/assets/style.css" />
+    </head>
+    <body class="p{% include page-pair.html %}">
+        <a class="skip" href="#main">Skip to the page</a>
+        <header class="top">
+            <a class="top-title" href="/">{{ site.title }}</a>
+            <nav aria-label="Main">
+                {% for link in site.data.menu %}
+                <a href="{{ link.url }}"{% if link.url == page.url %} aria-current="page"{% endif %}>{{ link.label }}</a>
+                {% endfor %}
+            </nav>
+        </header>
+        <main id="main">
+            {{ content }}
+        </main>
+        <footer class="bottom">
+            {% if page.url != '/' %}<p class="bottom-when">{{ site.dates }}{% if site.dates and site.place %}, {% endif %}{{ site.place }}</p>{% endif %}
+            <ul>
+                <li><a href="/help-edit/">How to help</a></li>
+                <li><a href="/code-of-conduct/">Code of conduct</a></li>
+                {% if page.edit_url %}<li><a href="{{ page.edit_url }}">Suggest a change to this page</a></li>{% endif %}
+            </ul>
+            {% if site.footer %}<p class="bottom-text">{{ site.footer }}</p>{% endif %}
+        </footer>
+    </body>
+</html>

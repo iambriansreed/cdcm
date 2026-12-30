@@ -1,16 +1,5 @@
 ---
-title: People
-description: The speakers, organizers and volunteers behind the conference.
+title: Speakers
+description: The designers on stage, and the people behind the conference.
 ---
-<div class="wrap">
-    <h1>People</h1>
-    {% assign roles = 'Speaker,Organizer,Volunteer' | split: ',' %}
-    {% for role in roles %}
-    {% assign count = 0 %}
-    {% for person in site.people %}{% if person.role contains role %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
-    {% if count > 0 %}
-    <h2>{{ role }}s</h2>
-    {% include people.html role=role %}
-    {% endif %}
-    {% endfor %}
-</div>
+{% include people-page.html %}

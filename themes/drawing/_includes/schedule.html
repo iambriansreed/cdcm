@@ -1,0 +1,42 @@
+{% comment %}Each day drawn to scale: a column for every room, and an hour is always the same height. All of it comes from the schedule. With too many rooms to fit side by side, or on a narrow screen, it's a list.{% endcomment %}
+{% assign slots = site.data.schedule | sort: 'start' %}
+{% assign rooms = slots | map: 'room' | compact | uniq %}
+{% capture dates %}{% for slot in slots %}{{ slot.start | date: '%Y-%m-%d' }}{% unless forloop.last %}|{% endunless %}{% endfor %}{% endcapture %}
+{% assign dates = dates | split: '|' | uniq %}
+{% for date in dates %}
+{% assign open = 1440 %}{% assign close = 0 %}{% assign day = '' %}
+{% for slot in slots %}{% assign slot_date = slot.start | date: '%Y-%m-%d' %}{% if slot_date == date %}
+{% assign day = slot.start | date: '%A, %B %-d' %}
+{% assign from = slot.start | date: '%-H' | times: 60 %}{% assign minutes = slot.start | date: '%-M' %}{% assign from = from | plus: minutes %}
+{% assign to = slot.end | date: '%-H' | times: 60 %}{% assign minutes = slot.end | date: '%-M' %}{% assign to = to | plus: minutes %}
+{% if to < from %}{% assign to = 1440 %}{% endif %}
+{% if from < open %}{% assign open = from %}{% endif %}{% if to > close %}{% assign close = to %}{% endif %}
+{% endif %}{% endfor %}
+{% assign first_hour = open | divided_by: 60 | floor %}
+{% assign last_hour = close | divided_by: 60 | ceil %}
+{% assign open = first_hour | times: 60 %}
+<div class="day{% if rooms.size > 0 and rooms.size < 6 %} to-scale{% if rooms.size > 4 %} has-many{% endif %}{% endif %}" style="--rooms: {{ rooms.size | default: 1 }}; --hours: {{ last_hour | minus: first_hour }}">
+    <h3>{{ day }}</h3>
+    <div class="rooms" aria-hidden="true">{% for room in rooms %}<span class="dim"><span>{{ room }}</span></span>{% endfor %}</div>
+    <div class="hours" aria-hidden="true">{% for hour in (first_hour..last_hour) %}<span style="--at: {{ hour | minus: first_hour }}">{% assign clock = hour | modulo: 12 %}{% if clock == 0 %}12{% else %}{{ clock }}{% endif %} {% if hour < 12 or hour == 24 %}AM{% else %}PM{% endif %}</span>{% endfor %}</div>
+    <ol>
+        {% for slot in slots %}{% assign slot_date = slot.start | date: '%Y-%m-%d' %}{% if slot_date == date %}
+        {% assign from = slot.start | date: '%-H' | times: 60 %}{% assign minutes = slot.start | date: '%-M' %}{% assign from = from | plus: minutes %}
+        {% assign to = slot.end | date: '%-H' | times: 60 %}{% assign minutes = slot.end | date: '%-M' %}{% assign to = to | plus: minutes %}
+        {% if to < from %}{% assign to = 1440 %}{% endif %}
+        {% assign length = to | minus: from %}
+        {% assign column = '1 / -1' %}{% for room in rooms %}{% if room == slot.room %}{% assign column = forloop.index %}{% endif %}{% endfor %}
+        <li class="{% if slot.talk %}is-talk{% else %}is-break{% endif %}{% if length < 40 %} is-short{% endif %}{% if length < 20 %} is-tiny{% endif %}" style="--room: {{ column }}; --from: {{ from | minus: open }}; --length: {{ length }}">
+            <p class="time"><time datetime="{{ slot.start }}">{{ slot.start | date: '%-I:%M %p' }}</time> to <time datetime="{{ slot.end }}">{{ slot.end | date: '%-I:%M %p' }}</time></p>
+            <div class="what">
+                {% if slot.talk %}
+                <a href="{{ slot.talk.url }}">{{ slot.talk.title }}</a>
+                <p>{{ slot.talk.speakers | map: 'name' | join: ', ' }}</p>
+                {% else %}<span>{{ slot.title }}</span>{% endif %}
+            </div>
+            {% if slot.room %}<p class="room">{{ slot.room }}</p>{% endif %}
+        </li>
+        {% endif %}{% endfor %}
+    </ol>
+</div>
+{% endfor %}

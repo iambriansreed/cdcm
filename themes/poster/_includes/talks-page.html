@@ -1,0 +1,6 @@
+{% assign title = page.title | default: 'Talks' %}
+{% include band.html tag='h1' text=title %}
+<h2 class="hidden">All talks</h2>
+<ul class="talks">
+    {% for talk in site.talks %}{% include talk.html talk=talk %}{% endfor %}
+</ul>

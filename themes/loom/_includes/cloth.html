@@ -1,0 +1,17 @@
+{% comment %}
+    The program as cloth: a stripe down for each speaker, a band across for each session,
+    as thick as the session is long. part='first' is the first day, part='rest' is the others.
+{% endcomment %}
+{% assign slots = site.data.schedule | sort: 'start' %}
+{% assign first_day = slots[0].start | date: '%F' %}
+<div class="cloth cloth-{{ include.part }}" aria-hidden="true">
+    {% include warp.html %}
+    {% for slot in slots %}
+    {% assign day = slot.start | date: '%F' %}
+    {% assign part = 'rest' %}{% if day == first_day %}{% assign part = 'first' %}{% endif %}
+    {% if part == include.part %}
+    {% capture mins %}{% include minutes.html slot=slot %}{% endcapture %}
+    <div class="weft {% include room.html room=slot.room %} {% include weave.html slot=slot %}" style="--m: {{ mins }}">{% include crossing.html slot=slot %}</div>
+    {% endif %}
+    {% endfor %}
+</div>

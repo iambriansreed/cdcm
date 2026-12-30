@@ -11,4 +11,5 @@ process.exitCode = await run([
     folder,
     `--out=${path.resolve(input('output') || path.join(folder, '_site'))}`,
     `--base=${input('base-path')}`,
+    ...(input('theme') ? [`--theme=${path.resolve(folder, input('theme'))}`] : []),
 ]);

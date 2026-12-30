@@ -4,3 +4,4 @@ dist
 *.tgz
 .tmp
 _site
+_out

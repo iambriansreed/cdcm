@@ -1,0 +1,43 @@
+---
+edit:
+  title: { type: text, required: true }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+  show:
+    type: select
+    multiple: true
+    label: Also show on this page
+    options: [Speakers, Schedule, Sponsors]
+---
+{% if page.url == '/' %}
+<div class="hero">
+    {% include cloth.html part='first' %}
+    <div class="hero-text">
+        <h1>{{ page.title }}</h1>
+        <div class="hero-more">
+            <p class="hero-when">{{ site.dates }}<br />{{ site.place }}</p>
+            <div class="hero-body">{{ page.body }}</div>
+            {% if site.tickets %}<p class="hero-tickets"><a class="button" href="{{ site.tickets }}">Get tickets</a></p>{% endif %}
+        </div>
+    </div>
+    {% include cloth.html part='rest' %}
+</div>
+{% else %}
+<article class="piece{% if page.show.size > 0 %} piece-short{% endif %}">
+    <div class="piece-text prose">
+        <h1>{{ page.title }}</h1>
+        {{ page.body }}
+    </div>
+    <div class="piece-warp" aria-hidden="true">{% include warp.html %}</div>
+</article>
+{% endif %}
+
+{% for section in page.show %}
+<section class="length">
+    {% if page.title != section %}<h2 class="big">{{ section }}</h2>{% endif %}
+    {% case section %}
+    {% when 'Speakers' %}{% include people-list.html role='Speaker' %}
+    {% when 'Schedule' %}{% include schedule.html %}
+    {% when 'Sponsors' %}{% include sponsors-list.html %}
+    {% endcase %}
+</section>
+{% endfor %}

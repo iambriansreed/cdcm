@@ -1,0 +1,48 @@
+---
+edit:
+  name: { type: text, required: true }
+  role:
+    type: select
+    multiple: true
+    required: true
+    options: [Speaker, Organizer, Volunteer]
+  job: { type: text, label: Job title }
+  company: text
+  years: { type: text, help: "Such as 1868 to 1928" }
+  known_for: { type: text, label: Known for }
+  website: url
+  photo: { type: image, file: photo, help: A square picture works best. One color with no background can be tinted by the theme }
+  bio: { type: wysiwyg, file: bio.md }
+---
+<article>
+    <div class="sheet person">
+        {% include art.html person=page %}
+        <h1>{% include stack.html text=page.name %}</h1>
+        <div class="person-facts">
+            {% if page.years %}<p class="person-years"><mark>{{ page.years }}</mark></p>{% endif %}
+            {% if page.job or page.company %}<p><mark>{{ page.job }}{% if page.job and page.company %}, {% endif %}{{ page.company }}</mark></p>{% endif %}
+        </div>
+    </div>
+    {% if page.known_for or page.bio or page.website %}
+    <div class="bio">
+        {% if page.known_for %}<p class="known-for">{{ page.known_for }}</p>{% endif %}
+        <div class="text">
+            {{ page.bio }}
+            {% if page.website %}<p><a href="{{ page.website }}">{{ page.website }}</a></p>{% endif %}
+        </div>
+    </div>
+    {% endif %}
+</article>
+
+{% assign count = 0 %}
+{% for talk in site.talks %}{% for speaker in talk.speakers %}{% if speaker.url == page.url %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}{% endfor %}
+{% if count > 0 %}
+<section>
+    <h2 class="strip">Talks</h2>
+    <ul class="talks">
+        {% for talk in site.talks %}{% for speaker in talk.speakers %}{% if speaker.url == page.url %}
+        {% include talk.html talk=talk %}
+        {% endif %}{% endfor %}{% endfor %}
+    </ul>
+</section>
+{% endif %}

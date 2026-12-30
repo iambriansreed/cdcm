@@ -1,0 +1,4 @@
+type: list
+fields:
+  title: { type: text, required: true }
+  text: { type: textarea, required: true }

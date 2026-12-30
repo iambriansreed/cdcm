@@ -1,0 +1,8 @@
+{%- comment -%} A person's picture as a flat shape. A photograph is printed onto the color, and without a picture the first letter is the picture {%- endcomment -%}
+{%- if include.person.photo contains '.svg' -%}
+<span class="art {{ include.class }}" style="--art: url({{ include.person.photo }})"></span>
+{%- elsif include.person.photo -%}
+<img class="art art-photo {{ include.class }}" src="{{ include.person.photo }}" alt="" loading="lazy" />
+{%- else -%}
+<span class="art art-letter {{ include.class }}" aria-hidden="true">{{ include.person.name | slice: 0 }}</span>
+{%- endif -%}

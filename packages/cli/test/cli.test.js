@@ -118,6 +118,20 @@ test('links between files become links between pages, under the base path', () =
     assert.ok(site.exists('pages/pic.png'));
 });
 
+test('pictures in a style attribute get the base path too', () => {
+    const site = build(
+        {
+            'pages/index.md': 'x',
+            '_layouts/index.html': `<i class="a" style="--art: url(/a.svg); mask: url('/b.svg') url(//c/d.svg)"></i>`,
+        },
+        '--base=/repo'
+    );
+    assert.equal(
+        site.read('index.html'),
+        `<i class="a" style="--art: url(/repo/a.svg); mask: url('/repo/b.svg') url(//c/d.svg)"></i>`
+    );
+});
+
 test('private files are not published', () => {
     const site = build({
         'pages/index.md': 'x',
@@ -216,10 +230,50 @@ test('the action builds, and points at mistakes in the pull request', () => {
     assert.match(output, /^::error file=_data\/site.json::/m);
 });
 
-test('the website template has no mistakes', () => {
-    const { status, output } = run(BIN, ['check', TEMPLATE]);
-    assert.equal(status, 0, output);
+test('a theme replaces the design and keeps the content', () => {
+    const theme = project({
+        '_layouts/index.html': '{% include frame.html %}{{ content }}',
+        '_includes/frame.html': 'themed',
+        'assets/style.css': 'new',
+        'pages/index.md': 'from the theme',
+    });
+    const site = build(
+        {
+            'pages/index.md': 'mine',
+            '_layouts/pages.html': 'old design',
+            'assets/style.css': 'old',
+            'assets/mine.svg': 'kept',
+        },
+        '--theme',
+        theme
+    );
+    assert.equal(site.status, 0, site.output);
+    assert.equal(site.read('index.html'), 'themed<p>mine</p>\n');
+    assert.equal(site.read('assets/style.css'), 'new');
+    assert.equal(site.read('assets/mine.svg'), 'kept');
+});
+
+test('the marketing site has no mistakes', () => {
+    const { output } = run(BIN, ['check', path.join(TEMPLATE, '../site')]);
     assert.match(output, /0 errors, 0 warnings/);
+});
+
+test('every theme works with the conference, and lets people edit the same things', () => {
+    const themes = path.join(TEMPLATE, '../themes');
+    const header = (theme, name) =>
+        fs.readFileSync(path.join(themes, theme, '_layouts', name), 'utf-8').match(/^---\n(.*?)\n---/s)[1];
+    const [first, ...others] = fs
+        .readdirSync(themes, { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map(({ name }) => name);
+
+    for (const theme of [first, ...others]) {
+        const { status, output } = run(BIN, ['check', TEMPLATE, '--theme', path.join(themes, theme)]);
+        assert.equal(status, 0, output);
+        assert.match(output, /0 errors, 0 warnings/, theme);
+        for (const name of fs.readdirSync(path.join(themes, first, '_layouts')))
+            assert.equal(header(theme, name), header(first, name), `${theme}/_layouts/${name}`);
+    }
 });
 
 test('the preview updates when a file changes', { timeout: 20000 }, async (t) => {

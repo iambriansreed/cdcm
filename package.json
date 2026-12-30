@@ -14,7 +14,7 @@
     "scripts": {
         "build": "npm run build --workspaces",
         "test": "npm test --workspaces",
-        "dev": "npm run build && node action/bin.js dev template",
+        "dev": "npm run build && node action/bin.js dev template --theme themes/plain",
         "example": "npm run build && node examples/revconf-2017/run.js"
     },
     "bin": {

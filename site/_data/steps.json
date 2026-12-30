@@ -1,0 +1,14 @@
+[
+    {
+        "title": "Somebody suggests a change",
+        "text": "They edit the text on GitHub and save. They don't need permission first, and nothing on the site changes yet."
+    },
+    {
+        "title": "GitHub checks it",
+        "text": "A missing name, a date that doesn't exist or a link to somebody who isn't there gets pointed out, with the name of the file to fix."
+    },
+    {
+        "title": "You accept it",
+        "text": "GitHub builds the pages again and publishes them. Every earlier version is kept, so you can always go back."
+    }
+]

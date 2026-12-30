@@ -1,0 +1,27 @@
+{% comment %}A small plan of the whole day, with this talk marked on it.{% endcomment %}
+{% assign rooms = site.data.schedule | sort: 'start' | map: 'room' | compact | uniq %}
+{% assign date = include.slot.start | date: '%Y-%m-%d' %}
+{% assign open = 1440 %}{% assign close = 0 %}
+{% for item in site.data.schedule %}{% assign item_date = item.start | date: '%Y-%m-%d' %}{% if item_date == date %}
+{% assign from = item.start | date: '%-H' | times: 60 %}{% assign minutes = item.start | date: '%-M' %}{% assign from = from | plus: minutes %}
+{% assign to = item.end | date: '%-H' | times: 60 %}{% assign minutes = item.end | date: '%-M' %}{% assign to = to | plus: minutes %}
+{% if to < from %}{% assign to = 1440 %}{% endif %}
+{% if from < open %}{% assign open = from %}{% endif %}{% if to > close %}{% assign close = to %}{% endif %}
+{% endif %}{% endfor %}
+{% assign from = include.slot.start | date: '%-H' | times: 60 %}{% assign minutes = include.slot.start | date: '%-M' %}{% assign from = from | plus: minutes %}
+<div class="key-plan" style="--rooms: {{ rooms.size | default: 1 }}; --day: {{ close | minus: open }}; --from: {{ from | minus: open }}">
+    <p class="when">
+        <a href="/schedule/">{{ include.slot.start | date: '%A, %B %-d' }}</a>
+        <span>{{ include.slot.start | date: '%-I:%M %p' }} to {{ include.slot.end | date: '%-I:%M %p' }}</span>
+        {% if include.slot.room %}<span>{{ include.slot.room }}</span>{% endif %}
+    </p>
+    <div class="plan" aria-hidden="true">
+        {% for item in site.data.schedule %}{% assign item_date = item.start | date: '%Y-%m-%d' %}{% if item_date == date %}
+        {% assign from = item.start | date: '%-H' | times: 60 %}{% assign minutes = item.start | date: '%-M' %}{% assign from = from | plus: minutes %}
+        {% assign to = item.end | date: '%-H' | times: 60 %}{% assign minutes = item.end | date: '%-M' %}{% assign to = to | plus: minutes %}
+        {% if to < from %}{% assign to = 1440 %}{% endif %}
+        {% assign column = '1 / -1' %}{% assign index = 1 %}{% for room in rooms %}{% if room == item.room %}{% assign column = forloop.index %}{% assign index = forloop.index %}{% endif %}{% endfor %}
+        <i{% if item.talk.url == include.slot.talk.url and item.start == include.slot.start %} class="here"{% elsif item.talk %} class="is-talk"{% endif %} style="--room: {{ column }}; --index: {{ index }}; --from: {{ from | minus: open }}; --length: {{ to | minus: from }}"></i>
+        {% endif %}{% endfor %}
+    </div>
+</div>

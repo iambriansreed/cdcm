@@ -1,0 +1,82 @@
+# Builds the same content with three designs, and publishes them when main changes.
+name: Publish website
+
+on:
+    push:
+        branches: [main]
+    pull_request:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+    pages: read
+
+concurrency:
+    group: publish-${{ github.ref }}
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+    build:
+        runs-on: ubuntu-latest
+        outputs:
+            publish: ${{ steps.pages.outputs.publish }}
+        steps:
+            - uses: actions/checkout@v7
+
+            - name: Look up the website's address
+              id: pages
+              if: github.event_name != 'pull_request' && github.ref_name == github.event.repository.default_branch
+              env:
+                  GH_TOKEN: ${{ github.token }}
+              run: |
+                  if url=$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url); then
+                      echo "publish=true" >> "$GITHUB_OUTPUT"
+                      echo "path=$(echo "$url" | sed -E 's#^https?://[^/]+/?##')" >> "$GITHUB_OUTPUT"
+                  else
+                      echo "::warning::The website is not published yet. Go to Settings, then Pages, and choose GitHub Actions as the source. Then run this again."
+                  fi
+
+            - name: Build with the poster design
+              uses: iambriansreed/cdcm@v1
+              with:
+                  theme: _themes/poster
+                  output: _out/poster
+                  base-path: ${{ steps.pages.outputs.path }}/poster
+
+            - name: Build with the drawing design
+              uses: iambriansreed/cdcm@v1
+              with:
+                  theme: _themes/drawing
+                  output: _out/drawing
+                  base-path: ${{ steps.pages.outputs.path }}/drawing
+
+            - name: Build with the loom design
+              uses: iambriansreed/cdcm@v1
+              with:
+                  theme: _themes/loom
+                  output: _out/loom
+                  base-path: ${{ steps.pages.outputs.path }}/loom
+
+            - name: Join them into one website
+              env:
+                  SITE_PATH: ${{ steps.pages.outputs.path }}
+              run: node _demo/finish.mjs _out "${SITE_PATH:+/$SITE_PATH}"
+
+            - uses: actions/upload-pages-artifact@v5
+              if: steps.pages.outputs.publish == 'true'
+              with:
+                  path: _out
+
+    publish:
+        needs: build
+        if: needs.build.outputs.publish == 'true'
+        runs-on: ubuntu-latest
+        permissions:
+            pages: write
+            id-token: write
+        environment:
+            name: github-pages
+            url: ${{ steps.deploy.outputs.page_url }}
+        steps:
+            - id: deploy
+              uses: actions/deploy-pages@v5

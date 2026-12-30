@@ -1,8 +1,8 @@
 {
-    "title": "Example Conf 2027",
-    "description": "Two days of talks about building software together.",
+    "title": "Permanent Collection",
+    "description": "An imaginary two-day conference with designers who are gone and whose work isn't.",
     "dates": "June 3 and 4, 2027",
-    "place": "Norfolk, Virginia",
+    "place": "Glasgow",
     "tickets": "https://example.com/tickets",
-    "footer": "This website is edited by the people who come to the conference."
+    "footer": "This is an example website for an imaginary conference. The speakers were real designers. Their talks are made up."
 }

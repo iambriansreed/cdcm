@@ -1,0 +1,8 @@
+{%- comment -%} The color pair of a whole page: the speaker's, the menu item's, or one from the length of the title {%- endcomment -%}
+{%- assign found = false -%}
+{%- for person in site.people -%}{%- if person.url == page.url -%}{%- assign found = true -%}{%- include pair.html person=person -%}{%- endif -%}{%- endfor -%}
+{%- if found == false and page.speakers.size > 0 -%}{%- assign found = true -%}{%- include pair.html person=page.speakers[0] -%}{%- endif -%}
+{%- if found == false and page.url == '/' -%}{%- assign found = true -%}4{%- endif -%}
+{%- if found == false -%}{%- for link in site.data.menu -%}{%- if found == false and link.url == page.url -%}{%- assign found = true -%}{{ forloop.index | times: 7 | modulo: 12 | plus: 1 }}{%- endif -%}{%- endfor -%}{%- endif -%}
+{%- if found == false -%}{%- for sponsor in site.sponsors -%}{%- if sponsor.url == page.url -%}{%- assign found = true -%}{{ forloop.index | times: 7 | plus: 2 | modulo: 12 | plus: 1 }}{%- endif -%}{%- endfor -%}{%- endif -%}
+{%- if found == false -%}{%- assign name = page.title | default: page.name | default: site.title -%}{{ name.size | modulo: 12 | plus: 1 }}{%- endif -%}

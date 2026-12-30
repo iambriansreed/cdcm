@@ -1,0 +1,12 @@
+---
+edit:
+  title: { type: text, required: true }
+  before: { type: text, label: Crossed-out headline, help: Only shown on the home page }
+  description: { type: textarea, max: 200, help: One sentence for search engines and link previews }
+---
+{% if page.url == '/' %}{% include home.html %}{% else %}
+<article class="wrap doc">
+    <h1>{{ page.title }}</h1>
+    {{ page.body }}
+</article>
+{% endif %}
