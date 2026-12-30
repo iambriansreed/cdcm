@@ -144,7 +144,7 @@ function SignInPage({ onDone }: { onDone: (tab?: number) => void }) {
                     <h1>Edit {name}</h1>
                     <p>Connect the editor to your GitHub account once. Then you can fix a page and send it in without touching any code.</p>
                     <button type="button" class="primary" onClick={() => void start()}>Connect to GitHub</button>
-                    <p class="fine">It can change public repos you have access to, and only does when you press save. It can't see private ones.</p>
+                    <p class="fine">It can change public repos you have access to, and only does when you press save. It can't see private ones. Your sign-in and unsent changes stay in this browser and go only to GitHub. <a href="https://cdcm.iambrian.com/privacy/" target="_blank" rel="noopener">Privacy policy</a></p>
                 </>
             )}
             {error && <p class="mistake" role="alert">{error}</p>}
