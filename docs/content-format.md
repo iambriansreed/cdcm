@@ -50,7 +50,9 @@ Inside a content folder, files and folders that start with `.` or `_` are skippe
 
 A layout describes a folder when its header has a `content` setting. The folder must be at the top of the repo, and one layout describes it.
 
-```yaml
+This is `_layouts/person.html`, which describes the `people/` folder:
+
+```html
 ---
 content: people
 edit:
@@ -106,9 +108,9 @@ In a single `.md` or `.html` file, values are in the header and `body` is everyt
 
 ### Changing the editor for one page
 
-A page's own header can change how it's edited. `edit: code` changes the editor of the body:
+A page's own header can change how it's edited. `edit: code` changes the editor of the body. This is `pages/hand-written.md`:
 
-```yaml
+```html
 ---
 layout: page
 title: Hand-written page
@@ -120,7 +122,7 @@ A list of fields adds to the layout's fields, or replaces the ones it names. Whe
 
 ## Data files
 
-Site settings, menus and schedules go in `_data/<name>.json`. JSON has no header, so the editor is described next to it in `_data/<name>.edit.yml`:
+Site settings, menus and schedules go in `_data/<name>.json`. JSON has no header, so the editor is described next to it in `_data/<name>.edit.yml`. This is `_data/menu.edit.yml`:
 
 ```yaml
 type: list
