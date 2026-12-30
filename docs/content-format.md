@@ -1,26 +1,50 @@
 # Content format
 
-A CDCM site is a GitHub repo. Its content is JSON, markdown and images in folders, and its layouts say what each kind of content looks like and how to edit it.
+A CDCM site is a GitHub repo with a set folder structure. Content is stored as JSON, markdown and image files, and layouts say what each kind of content looks like and how to edit it.
+
+## Folder structure
+
+This is a whole site, starting from the top folder of the repo. Names ending in `/` are folders.
 
 ```
-_layouts/
-    page.html              the outer page, only a design
-    person.html            describes and displays everything in people/
-    post.html              describes and displays everything in posts/
-_data/
-    menu.json              content there is only one of
-    menu.edit.yml          how to edit menu.json
-people/
-    .template/             ignored: something to copy
-    brian-reed/            an item made of several files
-        details.json
-        bio.md
-        profile.jpg
-posts/
-    hello-world.md         an item in one file
+my-website/
+├── _layouts/                  REQUIRED  how content looks and how it's edited
+│   ├── page.html              one layout for each content folder
+│   ├── person.html
+│   └── post.html
+│
+├── _data/                     REQUIRED  content there is only one of
+│   ├── site.json              REQUIRED  the site's title and settings
+│   ├── menu.json              optional  the menu
+│   └── menu.edit.yml          optional  how to edit menu.json
+│
+├── pages/                     a content folder, described by page.html
+│   └── about.md               one page, in a single file
+│
+├── posts/                     a content folder, described by post.html
+│   └── hello-world.md         one post, in a single file
+│
+└── people/                    a content folder, described by person.html
+    └── brian-reed/            one person, in a folder of their own
+        ├── details.json
+        ├── bio.md
+        └── profile.jpg
 ```
 
-Files and folders that start with `.` or `_`, and readmes, are never treated as items.
+### What's required
+
+| Path | Rule |
+| --- | --- |
+| `_layouts/` | Required, with at least one layout that describes a content folder |
+| `_data/site.json` | Required, with a `title` |
+| Content folders | You choose the names. `pages`, `posts` and `people` are only examples. Each one needs a layout, and a layout whose folder is missing or empty gets a warning |
+| Everything else | Optional |
+
+The names `_layouts`, `_data` and `site.json` are fixed. A site that's missing something required can't be published.
+
+### What's ignored
+
+Inside a content folder, files and folders that start with `.` or `_` are skipped, and so are readmes. That leaves room for drafts, instructions, and a `.template/` folder to copy from.
 
 ## Content types
 
@@ -105,7 +129,17 @@ fields:
   url: { type: url, required: true }
 ```
 
-A data file without an `.edit.yml` is loaded but not checked.
+A data file without an `.edit.yml` is loaded but not checked, apart from `site.json`.
+
+### Site settings
+
+`_data/site.json` always has these fields. To add more, list them under `fields` in `_data/site.edit.yml`.
+
+| Field | Value |
+| --- | --- |
+| `title` | The name of the site. Required |
+| `description` | A sentence about it, for search engines |
+| `url` | The address where it's published |
 
 ## Errors and warnings
 

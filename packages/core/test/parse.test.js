@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { parseSite } from '../dist/index.js';
 
-const parse = (files) =>
+const parseOnly = (files) =>
     parseSite({ paths: Object.keys(files), read: async (path) => files[path] });
+
+/** with the settings file every site needs */
+const parse = (files) => parseOnly({ '_data/site.json': '{"title":"Test"}', ...files });
 
 const lines = ({ problems }) =>
     problems.map(({ level, path, field, message }) => `${level} ${path} ${field ?? '-'} ${message}`);
@@ -99,7 +102,7 @@ test('reports each kind of bad value where it can be fixed', async () => {
         'error posts/x.md author `nobody` does not match anything in `people`',
         'error posts/x.md date `2026-02-30` is not a date like 2026-12-31',
         'error posts/x.md title is 26 characters long. The limit is 20',
-        'warning people/brian-reed/details.json age is not in the layout, so nobody can edit it',
+        'warning people/brian-reed/details.json age has no field that describes it, so nobody can edit it',
     ]);
 });
 
@@ -127,7 +130,9 @@ test('ignores templates, readmes and private folders', async () => {
         'other/thing.md': 'x',
     });
     assert.deepEqual(site.items, []);
-    assert.deepEqual(site.problems, []);
+    assert.deepEqual(lines(site), [
+        'warning _layouts/person.html content describes the folder `people`, which is missing or has nothing in it',
+    ]);
 });
 
 test('finds two items with the same address', async () => {
@@ -156,7 +161,7 @@ test('reports mistakes in a layout', async () => {
     assert.match(found, /b.html content `a` is already described by _layouts\/a.html/);
     assert.match(found, /c.html content must be the name of a folder/);
     assert.match(found, /d.html - can't be read/);
-    assert.equal(site.problems.length, 8);
+    assert.equal(site.problems.filter(({ level }) => level === 'error').length, 8);
 });
 
 test('checks data files, including lists of groups', async () => {
@@ -173,4 +178,31 @@ test('checks data files, including lists of groups', async () => {
         'error _data/menu.json menu[1].who `ghost` does not match anything in `people`',
     ]);
     assert.deepEqual(site.data.find(({ name }) => name === 'free').value, { anything: true });
+});
+
+test('requires layouts and a titled site', async () => {
+    assert.deepEqual(lines(await parseOnly({ 'README.md': '' })), [
+        'error _data/site.json - is required. Add this file, with at least a `title`',
+        'error _layouts - is required. Add this folder, with a layout for each content folder',
+    ]);
+    assert.deepEqual(lines(await parse({ '_layouts/page.html': '<html></html>' })), [
+        'error _layouts - needs at least one layout with a `content` setting',
+    ]);
+    const site = { '_layouts/person.html': person, ...brian };
+    for (const empty of ['{}', '', 'null', '[]'])
+        assert.equal(lines(await parse({ ...site, '_data/site.json': empty })).length, 1, empty);
+});
+
+test('site settings can be added to, but always need a title', async () => {
+    const site = await parse({
+        '_layouts/person.html': person,
+        ...brian,
+        '_data/site.edit.yml': 'type: group\nfields:\n  title: text\n  color: { type: text, required: true }\n',
+        '_data/site.json': '{"url":"https://example.com","extra":1}',
+    });
+    assert.deepEqual(lines(site), [
+        'error _data/site.json site.title is required',
+        'error _data/site.json site.color is required',
+        'warning _data/site.json site.extra has no field that describes it, so nobody can edit it',
+    ]);
 });

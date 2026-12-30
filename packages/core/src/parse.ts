@@ -8,6 +8,15 @@ const DATA = /^_data\/([^/]+)\.json$/;
 const DETAILS = 'details.json';
 const IMAGE = /\.(png|jpe?g|gif|webp|avif|svg)$/i;
 
+const SITE = '_data/site.json';
+
+/** what every site has, whether or not `site.edit.yml` adds more */
+const SITE_FIELDS: Fields = {
+    title: { type: 'text', required: true },
+    description: { type: 'textarea' },
+    url: { type: 'url' },
+};
+
 /** header settings that are about the page rather than its content */
 const RESERVED = ['layout', 'edit'];
 
@@ -43,11 +52,32 @@ export async function parseSite(source: Source): Promise<Site> {
     const items = (await Promise.all(types.map(readItems))).flat();
     const data = await readData();
 
+    checkStructure();
     checkItems();
     checkData();
     problems.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0));
 
     return { types, items, data, problems };
+
+    /** the folders and files every site needs */
+    function checkStructure() {
+        if (!paths.some((path) => LAYOUT.test(path)))
+            problem('_layouts', 'is required. Add this folder, with a layout for each content folder');
+        else if (types.length === 0 && !problems.some(({ path }) => LAYOUT.test(path)))
+            problem('_layouts', 'needs at least one layout with a `content` setting');
+
+        if (!paths.includes(SITE))
+            problem(SITE, 'is required. Add this file, with at least a `title`');
+
+        for (const { name, layout } of types)
+            if (!items.some(({ type }) => type === name))
+                problem(
+                    layout,
+                    `describes the folder \`${name}\`, which is missing or has nothing in it`,
+                    'content',
+                    'warning'
+                );
+    }
 
     async function readTypes() {
         const found = new Map<string, ContentType>();
@@ -211,6 +241,13 @@ export async function parseSite(source: Source): Promise<Site> {
                 const report = (text: string, field?: string) => problem(editPath, text, field);
                 if (settings !== undefined) file.field = readField(name, settings, report);
             }
+            if (path === SITE)
+                file.field = {
+                    ...file.field,
+                    type: 'group',
+                    required: true,
+                    fields: { ...SITE_FIELDS, ...file.field?.fields, title: SITE_FIELDS.title! },
+                };
             files.push(file);
         }
         return files;

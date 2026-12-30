@@ -29,8 +29,6 @@ export async function run([command, folder = '.']: string[]): Promise<number> {
             `${plural(site.data.length, 'data file')}: ${plural(errors, 'error')}, ` +
             plural(site.problems.length - errors, 'warning')
     );
-    if (site.types.length === 0)
-        console.log('No layout in _layouts has a `content` setting, so there was nothing to check.');
 
     return errors ? 1 : 0;
 }
