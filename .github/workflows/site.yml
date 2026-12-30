@@ -1,5 +1,5 @@
-# Publishes cdcm.iambrian.com from the `site` folder, using the Action in this repo.
-name: Publish cdcm.iambrian.com
+# Publishes cdcm.dev from the `site` folder, using the Action in this repo.
+name: Publish cdcm.dev
 
 on:
     push:

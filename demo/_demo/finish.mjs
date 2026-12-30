@@ -25,7 +25,7 @@ function bar(theme, page) {
         (other) =>
             `<a href="${base}/${other}/${page}"${other === theme ? ' aria-current="true"' : ''}>${title(other)}</a>`
     );
-    return `<nav class="cdcm-bar" aria-label="Designs"><span>Same content, three designs</span>${links.join('')}<a href="https://cdcm.iambrian.com/">About CDCM</a></nav>`;
+    return `<nav class="cdcm-bar" aria-label="Designs"><span>Same content, three designs</span>${links.join('')}<a href="https://cdcm.dev/">About CDCM</a></nav>`;
 }
 
 for (const theme of themes) {
