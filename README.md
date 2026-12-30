@@ -4,7 +4,7 @@ Websites that anyone can help edit. The content is JSON, markdown and images in 
 
 The idea was [first used in 2017](https://github.com/iambriansreed/community-driven-content-management), when 35 people kept the Revolution Conference website up to date through pull requests.
 
-- [`template`](template): the starter website
+- [`template`](template): the starter website, for a conference
 - [`action.yml`](action.yml): the GitHub Action that checks and builds a website
 - [`docs/content-format.md`](docs/content-format.md): how content is organized, and how layouts say what can be edited
 - [`packages/core`](packages/core): reads and checks content, in Node and in the browser
@@ -27,7 +27,7 @@ npx github:iambriansreed/cdcm check    # list mistakes
 ```
 npm install
 npm test             # build and run the tests
-npm run dev          # preview the starter website
+npm run dev          # preview the starter website, for a conference
 npm run example      # check the real 2017 content (downloads it the first time)
 ```
 

@@ -1,0 +1,11 @@
+<ul class="people">
+    {% for person in site.people %}{% if person.role contains include.role %}
+    <li>
+        {% if person.photo %}<img class="photo" src="{{ person.photo }}" alt="" width="88" height="88" loading="lazy" />{% endif %}
+        <div>
+            <a href="{{ person.url }}">{{ person.name }}</a>
+            <p class="meta">{{ person.job }}{% if person.job and person.company %}, {% endif %}{{ person.company }}</p>
+        </div>
+    </li>
+    {% endif %}{% endfor %}
+</ul>

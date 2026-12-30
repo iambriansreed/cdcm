@@ -1,6 +1,6 @@
-# My Website
+# Example Conf 2027
 
-A website anyone can help edit, built with [CDCM](https://github.com/iambriansreed/cdcm).
+A conference website that speakers, sponsors and attendees can help edit, built with [CDCM](https://github.com/iambriansreed/cdcm).
 
 ## Set it up
 
@@ -14,13 +14,15 @@ Your site is live a minute or two later. The address is shown under **Settings**
 
 | To change | Open |
 | --- | --- |
-| A page | `pages` |
-| A post | `posts` |
-| Somebody's details | their folder in `people` |
+| The name, dates, city and ticket link | `_data/site.json` |
+| The schedule | `_data/schedule.json` |
+| A talk | `talks` |
+| A speaker, organizer or volunteer | their folder in `people` |
+| A sponsor | their folder in `sponsors` |
+| Any other page, such as the venue | `pages` |
 | The menu | `_data/menu.json` |
-| The site's name | `_data/site.json` |
 
-Open the file on GitHub, press the pencil, make your change and save. To add a page or a post, copy one that's there.
+Open the file on GitHub, press the pencil, make your change and save. To add a talk or a person, copy one that's there.
 
 Anyone can do this. If you're not an owner of this repo, GitHub sends your change to them as a suggestion (a pull request). Every suggestion is checked for mistakes, and accepting it publishes the site.
 

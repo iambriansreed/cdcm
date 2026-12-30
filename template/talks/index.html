@@ -1,0 +1,10 @@
+---
+title: Talks
+description: Every talk, keynote and workshop at the conference.
+---
+<div class="wrap">
+    <h1>Talks</h1>
+    <ul class="list">
+        {% for talk in site.talks %}{% include talk.html talk=talk %}{% endfor %}
+    </ul>
+</div>

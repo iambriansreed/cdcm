@@ -121,13 +121,13 @@ Layouts are written in [Liquid](https://liquidjs.com), the language Jekyll and J
 
 | Name | What it holds |
 | --- | --- |
-| `page` | The item's values, plus its `url` and `id` |
+| `page` | The item's values, plus its `url`, its `id`, and `edit_url`, the place on GitHub to suggest a change (empty in a local preview) |
 | `site` | The settings in `site.json`, a list for each content folder, such as `site.posts`, and the other data files, such as `site.data.menu` |
 | `content` | In the main layout, the finished content of the page |
 
 Values are ready to use. Markdown is already HTML, a picture is its address, and a reference is the item it points to, so `{{ page.author.name }}` works. Text is escaped for you. Lists are newest first when items have a `date`, and alphabetical when they don't.
 
-Pieces used in several layouts go in `_includes/`: `{% include post-link.html post=post %}`.
+Pieces used in several layouts go in `_includes/`: `{% include talk.html talk=talk %}`. As in Jekyll, the piece reads what it's given from `include`, such as `{{ include.talk.title }}`.
 
 Only layouts and `index.html` pages run Liquid. In content it's plain text, so somebody suggesting an edit can't run code in the build.
 

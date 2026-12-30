@@ -146,6 +146,37 @@ test('dates are the same in every time zone, and sort newest first', () => {
     }
 });
 
+test('times stay as written, and layouts can use includes', () => {
+    const dir = project({
+        'pages/index.md': 'x',
+        '_includes/time.html': "{{ include.at | date: '%A %-I:%M %p' }}",
+        '_layouts/pages.html': '{% include time.html at=site.data.times[0].start %}',
+        '_data/times.json': '[{"start":"2027-06-03T09:30"}]',
+    });
+    for (const TZ of ['America/New_York', 'Asia/Tokyo', 'UTC']) {
+        const { status, output } = run(BIN, ['build', dir], { TZ });
+        assert.equal(status, 0, output);
+        assert.match(fs.readFileSync(path.join(dir, '_site/index.html'), 'utf-8'), /Thursday 9:30 AM/, TZ);
+    }
+});
+
+test('pages know where to suggest a change when GitHub builds them', () => {
+    const dir = project({
+        'pages/index.md': 'x',
+        'people/b/body.md': 'x',
+        '_layouts/index.html': '[{{ page.edit_url }}]',
+    });
+    const read = (name) => fs.readFileSync(path.join(dir, '_site', name), 'utf-8');
+    const github = { GITHUB_SERVER_URL: '', GITHUB_REPOSITORY: 'o/r', GITHUB_REF_NAME: 'main' };
+
+    run(BIN, ['build', dir], { ...github, GITHUB_SERVER_URL: 'https://github.com' });
+    assert.equal(read('index.html'), '[https://github.com/o/r/edit/main/pages/index.md]');
+    assert.equal(read('people/b/index.html'), '[https://github.com/o/r/tree/main/people/b]');
+
+    run(BIN, ['build', dir], { GITHUB_REPOSITORY: '', GITHUB_REF_NAME: '' });
+    assert.equal(read('index.html'), '[]');
+});
+
 test('mistakes stop the build and keep the last good one', () => {
     const site = build({ 'pages/index.md': 'x' });
     fs.writeFileSync(path.join(site.dir, '_data/site.json'), '{}');

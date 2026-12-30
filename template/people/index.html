@@ -1,16 +1,16 @@
 ---
 title: People
-description: The people behind this site.
+description: The speakers, organizers and volunteers behind the conference.
 ---
-<h1>People</h1>
-<ul class="people">
-    {% for person in site.people %}
-    <li>
-        {% if person.photo %}<img class="photo" src="{{ person.photo }}" alt="" width="72" height="72" />{% endif %}
-        <div>
-            <a href="{{ person.url }}">{{ person.name }}</a>
-            {% if person.role %}<p class="meta">{{ person.role }}</p>{% endif %}
-        </div>
-    </li>
+<div class="wrap">
+    <h1>People</h1>
+    {% assign roles = 'Speaker,Organizer,Volunteer' | split: ',' %}
+    {% for role in roles %}
+    {% assign count = 0 %}
+    {% for person in site.people %}{% if person.role contains role %}{% assign count = count | plus: 1 %}{% endif %}{% endfor %}
+    {% if count > 0 %}
+    <h2>{{ role }}s</h2>
+    {% include people.html role=role %}
+    {% endif %}
     {% endfor %}
-</ul>
+</div>

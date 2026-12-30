@@ -1,3 +1,6 @@
 type: group
 fields:
+  dates: { type: text, required: true, help: "Such as June 3 and 4, 2027" }
+  place: { type: text, required: true, label: City }
+  tickets: { type: url, label: Ticket link, help: Leave empty to hide the button }
   footer: { type: text, label: Footer text }

@@ -15261,6 +15261,12 @@ async function buildSite(root, base = "") {
     // dates are days, not moments, so they must not shift with the computer's time zone
     timezoneOffset: 0
   });
+  const { date } = engine.filters;
+  engine.registerFilter("date", function(value, ...args) {
+    const filter = typeof date === "function" ? date : date.handler;
+    const isLocal = typeof value === "string" && /^\d{4}-\d\d-\d\d[T ][\d:.]+$/.test(value);
+    return filter.call(this, isLocal ? `${value.replace(" ", "T")}Z` : value, ...args);
+  });
   const files = placeFiles();
   const resolveLink = createLinkResolver(site.items, files);
   const pages = /* @__PURE__ */ new Map();
@@ -15331,7 +15337,7 @@ async function buildSite(root, base = "") {
       const from = item.sources[key] ?? item.path;
       page[key] = present(value, item.fields[key], from);
     }
-    Object.assign(page, { url, id });
+    Object.assign(page, { url, id, edit_url: editUrl(item) });
   }
   function present(value, field, from) {
     if (!field || value === void 0 || value === null)
@@ -15428,6 +15434,14 @@ async function buildSite(root, base = "") {
         problem(file, message2);
     }
   }
+}
+function editUrl(item) {
+  const { GITHUB_SERVER_URL, GITHUB_REPOSITORY, GITHUB_REF_NAME } = process.env;
+  if (!GITHUB_REPOSITORY || !GITHUB_REF_NAME)
+    return;
+  const file = item.path.split("/").map(encodeURIComponent).join("/");
+  const action = isFolderItem(item) ? "tree" : "edit";
+  return `${GITHUB_SERVER_URL ?? "https://github.com"}/${GITHUB_REPOSITORY}/${action}/${GITHUB_REF_NAME}/${file}`;
 }
 var safeEncode = (part) => {
   try {

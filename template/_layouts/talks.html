@@ -1,0 +1,21 @@
+---
+edit:
+  title: { type: text, required: true }
+  speakers: { type: reference, to: people, multiple: true, required: true }
+  kind: { type: select, options: [Talk, Keynote, Workshop], required: true }
+  summary: { type: textarea, max: 300, required: true, help: One or two sentences for the list of talks }
+---
+<article class="wrap text">
+    <p class="meta">{{ page.kind }}</p>
+    <h1>{{ page.title }}</h1>
+    <p class="talk-by">
+        {% for speaker in page.speakers %}<a href="{{ speaker.url }}">{{ speaker.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}
+    </p>
+    {% for slot in site.data.schedule %}{% if slot.talk.url == page.url %}
+    <p class="slot-box">
+        <strong>{{ slot.start | date: '%A, %B %-d' }}</strong><br />
+        {{ slot.start | date: '%-I:%M %p' }} to {{ slot.end | date: '%-I:%M %p' }}{% if slot.room %}, {{ slot.room }}{% endif %}
+    </p>
+    {% endif %}{% endfor %}
+    {{ page.body }}
+</article>

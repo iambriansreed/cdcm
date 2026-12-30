@@ -1,5 +1,8 @@
 {
-    "title": "My Website",
-    "description": "A website anyone can help edit.",
-    "footer": "Built with CDCM. Anyone can suggest a change on GitHub."
+    "title": "Example Conf 2027",
+    "description": "Two days of talks about building software together.",
+    "dates": "June 3 and 4, 2027",
+    "place": "Norfolk, Virginia",
+    "tickets": "https://example.com/tickets",
+    "footer": "This website is edited by the people who come to the conference."
 }

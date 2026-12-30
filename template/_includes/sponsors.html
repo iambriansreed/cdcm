@@ -1,0 +1,12 @@
+{% assign levels = 'Gold,Silver,Bronze' | split: ',' %}
+<ul class="sponsors">
+    {% for level in levels %}{% for sponsor in site.sponsors %}{% if sponsor.level == level %}
+    <li>
+        <a href="{{ sponsor.url }}">
+            {% if sponsor.logo %}<span class="logo-box"><img src="{{ sponsor.logo }}" alt="" loading="lazy" /></span>{% endif %}
+            {{ sponsor.name }}
+        </a>
+        <p class="meta">{{ sponsor.level }}</p>
+    </li>
+    {% endif %}{% endfor %}{% endfor %}
+</ul>

@@ -1,6 +1,7 @@
 [
-    { "label": "Home", "url": "/" },
-    { "label": "About", "url": "/about/" },
-    { "label": "Posts", "url": "/posts/" },
-    { "label": "People", "url": "/people/" }
+    { "label": "Schedule", "url": "/schedule/" },
+    { "label": "Talks", "url": "/talks/" },
+    { "label": "People", "url": "/people/" },
+    { "label": "Sponsors", "url": "/sponsors/" },
+    { "label": "Venue", "url": "/venue/" }
 ]
